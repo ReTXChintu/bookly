@@ -12,7 +12,7 @@ import { DEFAULT_VOICE, VOICES, audioStatus, listJobs, pumpProblem, type JobSumm
 import { listShelf } from "@/lib/books";
 import { getSetting } from "@/lib/db";
 import { claudeConfigured } from "@/lib/digest";
-import { lastSyncs, playConfigured, playConnected, redirectUri } from "@/lib/play";
+import { googleOwner, lastSyncs, playConfigured, playConnected, redirectUri } from "@/lib/play";
 
 const PASSWORD_MESSAGES: Record<string, string> = {
   wrong: "The current password is not correct.",
@@ -24,6 +24,8 @@ const PLAY_ERRORS: Record<string, string> = {
   denied: "Google sign-in was cancelled.",
   state: "The Google sign-in could not be verified. Try connecting again.",
   failed: "Google did not accept the sign-in. Check the client ID, the secret and the redirect address.",
+  "other-account": "That is a different Google account from the one already linked. Disconnect first to link another.",
+  "no-refresh": "Google did not grant lasting access. In your Google account, remove Bookly's access, then connect again.",
 };
 
 const SYNC_MESSAGES: Record<string, string> = {
@@ -121,7 +123,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         {/* Google Play Books */}
         <section className="panel flex min-w-0 flex-[1_1_420px] flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="title-card">Google Play Books</h2>
+            <h2 className="title-card">Google account and Play Books</h2>
             {connected ? (
               <span className="pill pill-ok">
                 <Icon name="check" size={14} />
@@ -132,7 +134,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             )}
           </div>
           <p className="text-[15px] leading-normal text-body">
-            Brings in the books in your Play Books library and keeps reading progress the same in both places. Whichever side changed last wins.
+            Lets you sign in with Google on the web and in the phone app, brings in the books in your Play Books library, and keeps reading
+            progress the same in both places. Whichever side changed last wins.
+            {connected && googleOwner()?.email ? <> Linked to <strong>{googleOwner()?.email}</strong>; only that account can sign in.</> : null}
           </p>
 
           {playError ? <p className="notice notice-danger" role="alert">{playError}</p> : null}
@@ -167,6 +171,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                     Sync now
                   </SubmitButton>
                 </form>
+                {!googleOwner() ? (
+                  <a href="/api/auth/google/start" className="btn btn-lg">Link for Google sign-in</a>
+                ) : null}
                 <form action={disconnectPlayAction}>
                   <SubmitButton className="btn btn-lg btn-danger">Disconnect</SubmitButton>
                 </form>
@@ -184,7 +191,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   Create an <strong>OAuth client ID</strong> of type <strong>Web application</strong> with this authorised redirect URI:
                   <code className="mt-1 block rounded-lg bg-surface-2 px-2.5 py-1.5 font-mono text-xs break-all text-foreground">{redirectUri(origin)}</code>
                 </li>
-                <li>Paste the client ID and secret below, save, then connect.</li>
+                <li>Paste the client ID and secret below, save, then connect. Use your personal Google account throughout.</li>
               </ol>
               <form action={saveSettingsAction} className="mt-auto flex flex-col gap-3">
                 <div className="flex flex-col gap-1.5">

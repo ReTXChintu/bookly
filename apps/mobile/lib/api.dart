@@ -419,6 +419,18 @@ class Api {
     return SearchResult((data['books'] as List).map((b) => Book.fromJson(b as Map<String, dynamic>)).toList(), (data['notices'] as List? ?? []).cast<String>());
   }
 
+  /// Trades the one-use code from a Google sign-in (bookly://auth?code=...) for a sign-in token.
+  static Future<String> googleCode(String baseUrl, String code) async {
+    final data = _json(await _send(
+      () => http
+          .post(Uri.parse('$baseUrl/api/v1/auth/google'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'code': code}))
+          .timeout(_quick),
+    ));
+    final token = data['token'];
+    if (token is! String) throw ApiException('Google sign-in did not finish. Try again.');
+    return token;
+  }
+
   /// The home feed: books suggested from what is on the shelves.
   Future<List<SuggestionGroup>> suggestions() async {
     final data = await _get('/api/v1/suggestions');

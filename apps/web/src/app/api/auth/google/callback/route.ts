@@ -1,24 +1,39 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isSignedIn } from "@/lib/auth";
-import { deleteSetting, getSetting } from "@/lib/db";
-import { finishAuth } from "@/lib/play";
+import { isSignedIn, startSession } from "@/lib/auth";
+import { issueAppCode, takeGoogle, type GoogleMode } from "@/lib/google-flow";
+import { here, publicOrigin } from "@/lib/origin";
+import { acceptGoogleSignIn, exchangeCode, linkGoogle } from "@/lib/play";
 
+/** Where Google sends the browser back to, for all three kinds of round trip (see ../start). */
 export async function GET(request: NextRequest) {
-  if (!(await isSignedIn())) return NextResponse.redirect(new URL("/login", request.url));
-  const back = (result: string) => NextResponse.redirect(new URL(`/admin?play=${result}`, request.url));
-
   const params = request.nextUrl.searchParams;
+  const mode = takeGoogle(params.get("state"));
+
+  const fail = (reason: string, as: GoogleMode | undefined = mode) =>
+    as === "app"
+      ? NextResponse.redirect(`bookly://auth?error=${reason}`)
+      : as === "connect"
+        ? NextResponse.redirect(here(request, `/admin?play=${reason}`))
+        : NextResponse.redirect(here(request, `/login?google=${reason}`));
+
+  if (!mode) return fail("state", "signin");
   const code = params.get("code");
-  if (!code) return back("denied");
+  if (!code) return fail("denied");
 
-  const expected = getSetting("google_oauth_state");
-  deleteSetting("google_oauth_state");
-  if (!expected || params.get("state") !== expected) return back("state");
-
+  let grant;
   try {
-    await finishAuth(request.nextUrl.origin, code);
+    grant = await exchangeCode(publicOrigin(request), code);
   } catch {
-    return back("failed");
+    return fail("failed");
   }
-  return back("connected");
+
+  if (mode === "connect") {
+    if (!(await isSignedIn())) return NextResponse.redirect(here(request, "/login"));
+    return NextResponse.redirect(here(request, `/admin?play=${linkGoogle(grant)}`));
+  }
+
+  if (!acceptGoogleSignIn(grant)) return fail("other-account");
+  if (mode === "app") return NextResponse.redirect(`bookly://auth?code=${issueAppCode()}`);
+  await startSession();
+  return NextResponse.redirect(here(request, "/"));
 }

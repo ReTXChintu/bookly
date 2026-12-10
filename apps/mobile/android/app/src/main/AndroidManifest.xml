@@ -55,6 +55,19 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Google sign-in: the server ends the round trip at bookly://auth, which comes back here
+             (flutter_web_auth_2; see lib/session.dart). -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bookly" android:host="auth" />
+            </intent-filter>
+        </activity>
     </application>
     <queries>
         <!-- Used by the Flutter engine (ProcessTextPlugin). -->

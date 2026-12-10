@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +43,35 @@ class Session extends ChangeNotifier {
     await _secrets.write(key: _tokenKey, value: token);
     server = url;
     api = Api(url, token);
+    notifyListeners();
+  }
+
+  static const _googleErrors = {
+    'not-set-up': 'Google sign-in is not set up yet. Sign in with your password, then link your Google account in Admin on the website.',
+    'other-account': 'That Google account is not the one linked to this Bookly. Choose the linked account, or use your password.',
+    'denied': 'Google sign-in was cancelled.',
+    'state': 'That Google sign-in took too long. Try again.',
+    'failed': 'Google did not accept the sign-in. Try again, or use your password.',
+  };
+
+  /// Opens Google in a browser tab. The server checks it is the linked account and sends the tab
+  /// back to bookly://auth with a one-use code, traded here for the sign-in.
+  Future<void> signInWithGoogle() async {
+    final String result;
+    try {
+      result = await FlutterWebAuth2.authenticate(url: '$_server/api/auth/google/start?mode=app', callbackUrlScheme: 'bookly');
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELED') throw ApiException('Google sign-in was cancelled.');
+      throw ApiException('Could not open Google sign-in.');
+    }
+    final back = Uri.parse(result);
+    final error = back.queryParameters['error'];
+    if (error != null) throw ApiException(_googleErrors[error] ?? 'Google sign-in did not finish. Try again.');
+    final code = back.queryParameters['code'];
+    if (code == null) throw ApiException('Google sign-in did not finish. Try again.');
+    final token = await Api.googleCode(_server, code);
+    await _secrets.write(key: _tokenKey, value: token);
+    api = Api(_server, token);
     notifyListeners();
   }
 

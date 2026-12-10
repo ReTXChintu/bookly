@@ -8,7 +8,7 @@ name: Release build & deploy
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (and DEPLOY_PORT if not 22)
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-# Repository variables, both optional: API_URL, APP_DIR.
+# Repository variables, all optional: API_URL, APP_DIR, DEPLOY_ENABLED ("true" turns the deploy job on).
 on:
   release:
     types: [published]
@@ -95,8 +95,12 @@ jobs:
           path: ${{ env.APK_NAME }}.upload
           retention-days: 14
 
+  # Off unless the repository variable DEPLOY_ENABLED is "true": the server Bookly runs on now takes no
+  # key from GitHub, so a release is deployed by hand there (scripts/deploy.sh, plus the APK from this
+  # run's artifact). The build above still runs and keeps the signed APK for 14 days.
   deploy:
     needs: [build-android]
+    if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
     steps:

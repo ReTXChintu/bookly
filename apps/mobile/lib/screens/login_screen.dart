@@ -26,6 +26,20 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _google() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).session.signInWithGoogle();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _signIn() async {
     if (_password.text.isEmpty) {
       setState(() => _error = 'Enter your password.');
@@ -74,6 +88,28 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 8),
                       Text('Find a book, see what readers think of it, and have it read to you.', style: sans(16, color: c.muted, height: 1.5)),
                       const SizedBox(height: 40),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _google,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(54),
+                          foregroundColor: c.text,
+                          side: BorderSide(color: c.border),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          textStyle: sans(17, weight: FontWeight.w600),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const _GoogleMark(),
+                          const SizedBox(width: 12),
+                          Text(_busy ? 'Signing in…' : 'Continue with Google'),
+                        ]),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(children: [
+                        Expanded(child: Divider(color: c.border)),
+                        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or your password', style: sans(13, color: c.muted))),
+                        Expanded(child: Divider(color: c.border)),
+                      ]),
+                      const SizedBox(height: 18),
                       _Label('Password'),
                       const SizedBox(height: 8),
                       TextField(
@@ -194,4 +230,33 @@ class _Bookshelf extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Google's "G" in its four colours, drawn: a ring in four arcs and the bar across it.
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GooglePainter()));
+}
+
+class _GooglePainter extends CustomPainter {
+  const _GooglePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 48);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9.6;
+    const rect = Rect.fromLTWH(4.8, 4.8, 38.4, 38.4);
+    canvas.drawArc(rect, -2.36, 1.62, false, ring..color = const Color(0xFFEA4335));
+    canvas.drawArc(rect, 2.36, 1.5, false, ring..color = const Color(0xFFFBBC05));
+    canvas.drawArc(rect, 0.75, 1.62, false, ring..color = const Color(0xFF34A853));
+    canvas.drawArc(rect, -0.05, 0.8, false, ring..color = const Color(0xFF4285F4));
+    canvas.drawRect(const Rect.fromLTRB(24, 19.5, 44.5, 28.5), Paint()..color = const Color(0xFF4285F4));
+  }
+
+  @override
+  bool shouldRepaint(_GooglePainter oldDelegate) => false;
 }

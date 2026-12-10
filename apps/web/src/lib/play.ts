@@ -4,7 +4,8 @@ import { bookFromGoogle, type GoogleReadingPosition, type GoogleVolume } from ".
 import type { ShelfStatus } from "./types";
 
 const API = "https://www.googleapis.com/books/v1";
-const SCOPE = "https://www.googleapis.com/auth/books";
+// Who the Google account is (to sign in with it), and its Play Books library and reading positions.
+const SCOPE = "openid email https://www.googleapis.com/auth/books";
 
 // Google's fixed bookshelf ids.
 const SHELF = { purchased: 1, toRead: 2, readingNow: 3, haveRead: 4, myEbooks: 7 };
@@ -19,25 +20,48 @@ export function playConnected(): boolean {
   return Boolean(getSetting("google_refresh_token"));
 }
 
+/**
+ * The one Google account allowed to sign in. It is set by connecting from Admin, which needs the
+ * password first, so nobody who merely finds the address can claim the app with their own account.
+ */
+export type GoogleOwner = { sub: string; email?: string };
+
+export function googleOwner(): GoogleOwner | undefined {
+  const sub = getSetting("google_owner_sub");
+  return sub ? { sub, email: getSetting("google_owner_email") ?? undefined } : undefined;
+}
+
+/** Google sign-in is offered once a client is set up and an account has been connected. */
+export function googleSignInReady(): boolean {
+  return playConfigured() && Boolean(googleOwner());
+}
+
 export function redirectUri(origin: string): string {
   return `${origin}/api/auth/google/callback`;
 }
 
-export function authUrl(origin: string, state: string): string {
+/**
+ * `consent` makes Google hand out a refresh token, which the Play Books sync needs and which Google
+ * only gives on a consent screen. Signing in afterwards just asks which account.
+ */
+export function authUrl(origin: string, state: string, prompt: "consent" | "select_account" = "consent"): string {
+  const owner = googleOwner();
   const params = new URLSearchParams({
     client_id: getSetting("google_client_id") ?? "",
     redirect_uri: redirectUri(origin),
     response_type: "code",
     scope: SCOPE,
     access_type: "offline",
-    prompt: "consent",
+    prompt: prompt === "select_account" && !playConnected() ? "consent" : prompt,
     state,
+    ...(owner?.email ? { login_hint: owner.email } : {}),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-type TokenResponse = { access_token?: string; refresh_token?: string; expires_in?: number; error_description?: string };
+type TokenResponse = { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; error_description?: string };
 
+/** Asks Google's token endpoint; stores nothing. */
 async function requestToken(fields: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -51,19 +75,57 @@ async function requestToken(fields: Record<string, string>): Promise<TokenRespon
   if (!res.ok || !data.access_token) {
     throw new Error(data.error_description ?? `Google sign-in failed (${res.status})`);
   }
-  setSetting("google_access_token", data.access_token);
-  setSetting("google_access_expires", String(Date.now() + (data.expires_in ?? 3600) * 1000));
   return data;
 }
 
-export async function finishAuth(origin: string, code: string): Promise<void> {
-  const data = await requestToken({ grant_type: "authorization_code", code, redirect_uri: redirectUri(origin) });
-  if (!data.refresh_token) throw new Error("Google did not return a refresh token. Remove Bookly's access in your Google account and connect again.");
-  setSetting("google_refresh_token", data.refresh_token);
+function keepTokens(data: TokenResponse): void {
+  setSetting("google_access_token", data.access_token!);
+  setSetting("google_access_expires", String(Date.now() + (data.expires_in ?? 3600) * 1000));
+  if (data.refresh_token) setSetting("google_refresh_token", data.refresh_token);
 }
 
+export type GoogleGrant = { identity: GoogleOwner; tokens: TokenResponse };
+
+/**
+ * Turns the code Google sent back into tokens and says whose account it is. Keeps nothing yet:
+ * the caller first checks the account is the right one.
+ */
+export async function exchangeCode(origin: string, code: string): Promise<GoogleGrant> {
+  const tokens = await requestToken({ grant_type: "authorization_code", code, redirect_uri: redirectUri(origin) });
+  // The ID token came straight from Google's token endpoint over HTTPS, so its contents can be read as they are.
+  const claims = JSON.parse(Buffer.from(tokens.id_token?.split(".")[1] ?? "", "base64url").toString("utf8") || "{}") as {
+    sub?: string;
+    email?: string;
+    email_verified?: boolean;
+  };
+  if (!claims.sub) throw new Error("Google did not say which account signed in.");
+  return { identity: { sub: claims.sub, email: claims.email_verified === false ? undefined : claims.email }, tokens };
+}
+
+/** Connecting from Admin: link this Google account for sign-in and keep its Play Books access. */
+export function linkGoogle(grant: GoogleGrant): "connected" | "other-account" | "no-refresh" {
+  const owner = googleOwner();
+  if (owner && owner.sub !== grant.identity.sub) return "other-account";
+  if (!grant.tokens.refresh_token && !playConnected()) return "no-refresh";
+  keepTokens(grant.tokens);
+  setSetting("google_owner_sub", grant.identity.sub);
+  if (grant.identity.email) setSetting("google_owner_email", grant.identity.email);
+  return "connected";
+}
+
+/** Signing in: only the linked account. Its fresh tokens are kept, so Play Books stays connected. */
+export function acceptGoogleSignIn(grant: GoogleGrant): boolean {
+  const owner = googleOwner();
+  if (!owner || owner.sub !== grant.identity.sub) return false;
+  keepTokens(grant.tokens);
+  return true;
+}
+
+/** Disconnecting also turns Google sign-in off; the password still works. */
 export function disconnectPlay(): void {
-  for (const key of ["google_refresh_token", "google_access_token", "google_access_expires"]) deleteSetting(key);
+  for (const key of ["google_refresh_token", "google_access_token", "google_access_expires", "google_owner_sub", "google_owner_email"]) {
+    deleteSetting(key);
+  }
 }
 
 async function accessToken(): Promise<string> {
@@ -72,6 +134,7 @@ async function accessToken(): Promise<string> {
   const refreshToken = getSetting("google_refresh_token");
   if (!refreshToken) throw new Error("Google Play Books is not connected.");
   const data = await requestToken({ grant_type: "refresh_token", refresh_token: refreshToken });
+  keepTokens(data);
   return data.access_token!;
 }
 
