@@ -24,8 +24,8 @@ __pycache__/
 .venv*/
 
 # The owner's books and built artefacts
-books/
-dist/
+/books/
+/dist/
 *.apk
 *.aab
 
