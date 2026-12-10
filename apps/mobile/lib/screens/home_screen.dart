@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
+import '../updates.dart';
 import '../api.dart';
 import '../main.dart';
 import '../session.dart';
@@ -324,6 +326,11 @@ class _ShelvesTabState extends State<ShelvesTab> {
                 onSelected: (_) => scope.session.signOut(),
                 itemBuilder: (context) => [
                   PopupMenuItem(
+                    enabled: false,
+                    height: 36,
+                    child: Text(appVersion == 'dev' ? 'Bookly development build' : 'Bookly v$appVersion', style: sans(13, color: Bk.of(context).muted)),
+                  ),
+                  PopupMenuItem(
                     value: 'out',
                     child: Row(
                       children: [
@@ -336,6 +343,7 @@ class _ShelvesTabState extends State<ShelvesTab> {
                 ],
               ),
             ),
+            const UpdateBanner(),
             if (books != null && books.isNotEmpty)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,

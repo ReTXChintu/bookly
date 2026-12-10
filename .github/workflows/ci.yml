@@ -1,0 +1,48 @@
+name: CI
+
+# Every push to main and every pull request: the web app must lint and build, and the phone app must
+# pass `flutter analyze`. Releases and deploys are .github/workflows/release-deploy.yml.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.2"
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - name: Build (type-checks too)
+        run: pnpm build
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - name: flutter pub get
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: flutter analyze
+        working-directory: apps/mobile
+        run: flutter analyze

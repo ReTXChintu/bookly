@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import { APK_FILE, APP_VERSION } from "@/lib/version";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { audioAction, changePasswordAction, disconnectPlayAction, saveSettingsAction, syncPlayAction } from "@/app/actions";
@@ -68,6 +70,7 @@ function KeyField({ name, label, hint, stored, placeholder }: { name: string; la
 }
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
+  const apkReady = fs.existsSync(APK_FILE);
   const query = await searchParams;
   const one = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : undefined);
 
@@ -110,7 +113,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <h1 className="title-screen">Admin</h1>
-        <span className="text-[15px] leading-normal text-muted">Settings for your Bookly server: Play Books sync, audiobooks, keys and your password.</span>
+        <span className="text-[15px] leading-normal text-muted">Settings for your Bookly server: Play Books sync, audiobooks, keys and your password. Running {APP_VERSION === "dev" ? "a development build" : `v${APP_VERSION}`}{apkReady ? <>; <a href="/Bookly.apk" className="link">get the Android app</a></> : null}.</span>
       </div>
       {one("saved") ? <p className="notice" role="status">Settings saved.</p> : null}
 

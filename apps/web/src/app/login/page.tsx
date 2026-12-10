@@ -1,3 +1,4 @@
+import { APP_VERSION } from "@/lib/version";
 import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions";
 import { AuthScreen } from "@/components/AuthScreen";
@@ -11,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
 
   return (
-    <AuthScreen title="Sign in" intro="One reader, one password. There is no sign-up.">
+    <AuthScreen title="Sign in" intro={`One reader, one password. There is no sign-up. Bookly ${APP_VERSION === "dev" ? "development build" : `v${APP_VERSION}`}.`}>
       <form action={loginAction} className="flex flex-col gap-[18px]">
         <div className="flex flex-col gap-2">
           <label htmlFor="password" className="label">Password</label>

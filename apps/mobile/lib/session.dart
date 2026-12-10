@@ -3,11 +3,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'config.dart';
 
-/// Which Bookly server this phone talks to, and the sign-in for it.
+/// The sign-in to the Bookly server, which is fixed when the app is built (see config.dart).
 class Session extends ChangeNotifier {
   static const _serverKey = 'server';
   static const _tokenKey = 'token';
+  static final _server = normaliseServer(apiBaseUrl);
   final _secrets = const FlutterSecureStorage();
 
   Api? api;
@@ -18,16 +20,21 @@ class Session extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    server = prefs.getString(_serverKey) ?? '';
+    server = _server;
+    // A sign-in kept from a build that pointed at another server is no use here.
+    if (prefs.getString(_serverKey) != server) {
+      await _secrets.delete(key: _tokenKey);
+      await prefs.setString(_serverKey, server);
+    }
     final token = await _secrets.read(key: _tokenKey);
-    if (server.isNotEmpty && token != null) api = Api(server, token);
+    if (token != null) api = Api(server, token);
     ready = true;
     notifyListeners();
   }
 
   /// Throws [ApiException] with a message for the sign-in screen.
-  Future<void> signIn(String address, String password) async {
-    final url = normaliseServer(address);
+  Future<void> signIn(String password) async {
+    final url = _server;
     final token = await Api.login(url, password);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_serverKey, url);
@@ -37,7 +44,6 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Keeps the server address, so signing back in only needs the password.
   Future<void> signOut() async {
     await _secrets.delete(key: _tokenKey);
     api = null;

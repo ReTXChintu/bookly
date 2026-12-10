@@ -1,0 +1,142 @@
+name: Release build & deploy
+
+# Runs only on a published GitHub Release (`pnpm release` creates one), or by hand from the Actions
+# tab; never on an ordinary push. Builds the signed Android APK with the server address and version
+# baked in, copies it to the server under a fixed name (so https://<server>/Bookly.apk always serves
+# the newest build), then redeploys the web app there with scripts/deploy.sh.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (and DEPLOY_PORT if not 22)
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Repository variables, both optional: API_URL, APP_DIR.
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {}
+
+# Two deploys never interleave on the server; the second waits for the first.
+concurrency:
+  group: release-deploy
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.47.2"
+  # Baked into the app (apps/mobile/lib/config.dart). Set an API_URL repository variable if the
+  # server's address ever changes; no workflow edit needed.
+  API_URL: ${{ vars.API_URL || 'https://book-ly.duckdns.org:50006' }}
+  APP_DIR: ${{ vars.APP_DIR || '/opt/var/bookly' }}
+  # Where the server serves the APK from (apps/web/src/lib/version.ts: <data dir>/releases/Bookly.apk).
+  RELEASES_DIR: /opt/var/bookly-data/releases
+  APK_NAME: Bookly.apk
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # platform-tools only: the default also asks for the long-gone `tools` package and fails.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+          log-accepted-android-sdk-licenses: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: flutter pub get
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      # pubspec.yaml is the source of truth (`pnpm release` keeps it in step, scripts/sync-version.mjs).
+      # versionCode must grow with every release for Android to install a new APK as an update, so it
+      # is derived from the version: 1.2.3 -> 10203. Monotonic while minor and patch stay under 100.
+      - name: Determine app version
+        run: |
+          version=$(grep -oP '^version:\s*\K[0-9]+\.[0-9]+\.[0-9]+' apps/mobile/pubspec.yaml || echo "0.0.0")
+          IFS=. read -r major minor patch <<< "$version"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_ENV"
+
+      # The one permanent release keystore, from repository secrets. Every release MUST be signed with
+      # it, or Android refuses to install the new APK over the old one. Keep an offline backup.
+      - name: Set up release signing
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > apps/mobile/android/app/bookly-release.jks
+          cat > apps/mobile/android/key.properties <<EOF
+          storeFile=bookly-release.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+
+      - name: Build APK
+        working-directory: apps/mobile
+        run: >-
+          flutter build apk --release
+          --build-name=${{ env.APP_VERSION }} --build-number=${{ env.BUILD_NUMBER }}
+          --dart-define=API_URL=${{ env.API_URL }} --dart-define=APP_VERSION=${{ env.APP_VERSION }}
+
+      # Uploaded under a temporary name; the deploy step renames it into place in one move, so a
+      # download never gets a half-copied file.
+      - name: Stage the APK
+        run: cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk ${{ env.APK_NAME }}.upload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ${{ env.APK_NAME }}.upload
+          retention-days: 14
+
+  deploy:
+    needs: [build-android]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+
+      - name: Upload the APK to the server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          port: ${{ secrets.DEPLOY_PORT || 22 }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: ${{ env.APK_NAME }}.upload
+          target: ${{ env.RELEASES_DIR }}
+
+      - name: Put the APK in place, update the code, build and reload PM2
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_REF: ${{ github.sha }}
+          APP_DIR: ${{ env.APP_DIR }}
+          RELEASES_DIR: ${{ env.RELEASES_DIR }}
+          APK_NAME: ${{ env.APK_NAME }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          port: ${{ secrets.DEPLOY_PORT || 22 }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: DEPLOY_REF,APP_DIR,RELEASES_DIR,APK_NAME
+          command_timeout: 20m
+          script: |
+            # A non-interactive SSH shell does not read ~/.bashrc, so nvm (node, pnpm, pm2) is not
+            # loaded. Load it before `set -e`: nvm's own scripts return non-zero in normal use.
+            export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+              . "$NVM_DIR/nvm.sh"
+              nvm use 24 >/dev/null 2>&1 || true
+            fi
+            set -euo pipefail
+            mv -f "$RELEASES_DIR/$APK_NAME.upload" "$RELEASES_DIR/$APK_NAME"
+            cd "$APP_DIR"
+            bash scripts/deploy.sh "$DEPLOY_REF"

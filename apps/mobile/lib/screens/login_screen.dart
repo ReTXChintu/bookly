@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets.dart';
@@ -12,7 +13,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _server = TextEditingController();
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
   bool _showPassword = false;
@@ -20,22 +20,15 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_server.text.isEmpty) _server.text = AppScope.of(context).session.server;
-  }
-
-  @override
   void dispose() {
-    _server.dispose();
     _password.dispose();
     _passwordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _signIn() async {
-    if (_server.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'Enter the server address and your password.');
+    if (_password.text.isEmpty) {
+      setState(() => _error = 'Enter your password.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -44,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await AppScope.of(context).session.signIn(_server.text, _password.text);
+      await AppScope.of(context).session.signIn(_password.text);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -81,20 +74,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 8),
                       Text('Find a book, see what readers think of it, and have it read to you.', style: sans(16, color: c.muted, height: 1.5)),
                       const SizedBox(height: 40),
-                      _Label('Server address'),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _server,
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        style: input,
-                        onSubmitted: (_) => _passwordFocus.requestFocus(),
-                        decoration: const InputDecoration(hintText: '192.168.1.20:3000'),
-                      ),
-                      const SizedBox(height: 8),
-                      Text('The address of your own Bookly server, with its port.', style: sans(13, color: c.muted)),
-                      const SizedBox(height: 18),
                       _Label('Password'),
                       const SizedBox(height: 8),
                       TextField(
@@ -130,7 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       BkButton(label: _busy ? 'Signing in…' : 'Sign in', height: 54, onPressed: _busy ? null : _signIn),
                       const SizedBox(height: 18),
                       Text(
-                        'One reader, one password. There is no sign-up.',
+                        'One reader, one password. There is no sign-up.\nBookly ${appVersion == 'dev' ? 'development build' : 'v$appVersion'}',
                         textAlign: TextAlign.center,
                         style: sans(13, color: c.muted, height: 1.5),
                       ),

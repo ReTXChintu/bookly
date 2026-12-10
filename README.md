@@ -119,25 +119,49 @@ python job.py plan book.epub                    # how the book will be split int
 python narrate.py book.epub --chapter 1 --max-chars 3000 --model heart --out sample
 ```
 
-## Deploy
+## Releases and deploys
 
-Production runs on the main server the way the other projects there do: a git
-checkout at `/opt/var/bookly`, built on the server and run by PM2, reached
-directly at `https://book-ly.duckdns.org:50006`.
+Same scheme as the other projects on the main server. One version for the whole
+repo: the root `package.json`, kept in step with `apps/web/package.json` and the
+phone app's `apps/mobile/pubspec.yaml` by `scripts/sync-version.mjs`.
 
-- `apps/web/server.mjs` serves HTTPS itself (Next's own server cannot) with the
-  Let's Encrypt certificate for the host name, and reloads it when it is renewed.
-- `ecosystem.config.cjs` defines the one PM2 process. Settings come from the
-  root `.env` on the server; `.env.example` lists them.
-- The database, EPUBs and audio live in `BOOKLY_DATA_DIR`, outside the
-  checkout, so a deploy never touches them.
-- `scripts/deploy.sh <tag>` does a deploy: checkout, `pnpm install`,
-  `pnpm build`, PM2 reload, health check.
-- Pushing a tag `v*` runs `.github/workflows/deploy.yml`, which checks the build
-  and then runs that script on the server over SSH.
+```bash
+pnpm release            # asks for the next version (patch / minor / major)
+pnpm release 0.2.0      # or name it
+```
 
-The server needs SSH access to the narration computer (host `mac-mini` in its
-SSH config) to narrate new books; without it, books already narrated still play.
+`release-it` (settings in `.release-it.json`, branch `main`, clean working
+tree) bumps the version, commits "chore: release vX.Y.Z", tags `vX.Y.Z`, pushes,
+and publishes a GitHub Release. It needs a GitHub token: `GITHUB_TOKEN=$(gh auth
+token) pnpm release`.
+
+Publishing the release runs `.github/workflows/release-deploy.yml`:
+
+1. builds the Android APK, signed with the permanent release key, with the
+   server address (`API_URL`) and version (`APP_VERSION`) baked in and
+   `versionCode` derived from the version (1.2.3 becomes 10203);
+2. copies it to the server as `/opt/var/bookly-data/releases/Bookly.apk`,
+   served at `https://book-ly.duckdns.org:50006/Bookly.apk`;
+3. runs `scripts/deploy.sh` on the server: checkout, `pnpm install`,
+   `pnpm build`, PM2 reload, health check.
+
+The phone app asks `GET /api/app-version` when it opens and shows an update
+banner when the server has a newer version. `.github/workflows/ci.yml` lints
+and builds on every push to `main`.
+
+On the server: a checkout at `/opt/var/bookly`, settings in its `.env` (see
+`.env.example`), data in `/opt/var/bookly-data`, one PM2 process `bookly`
+(`ecosystem.config.cjs`). `apps/web/server.mjs` serves HTTPS itself with the
+Let's Encrypt certificate and reloads it when certbot renews it. The server needs
+SSH access to the narration computer (host `mac-mini`) to narrate new books;
+without it, books already narrated still play.
+
+### Signing key
+
+`apps/mobile/android/app/bookly-release.jks` and `apps/mobile/android/key.properties`
+are not in git. The release workflow rebuilds them from repository secrets.
+Every release must be signed with this key, or Android will not install the
+update over the installed app. Keep an offline backup of both files.
 
 ## Mobile app
 
@@ -148,10 +172,12 @@ flutter build apk --release     # build/app/outputs/flutter-apk/app-release.apk
 
 A built copy is kept at `dist/Bookly-android.apk`.
 
-Install the APK, then sign in with the address of the computer running the web
-app (for example `192.168.1.20:3000`) and your Bookly password. The phone must
-be able to reach that computer: same Wi-Fi, or Tailscale. If it cannot connect,
-allow inbound TCP port 3000 in that computer's firewall.
+Released builds talk to the server baked in at build time
+(`--dart-define=API_URL=...`, default `https://book-ly.duckdns.org:50006`), so
+signing in only asks for the password. Get the app from `/Bookly.apk` on the
+server. For a local server, build with
+`--dart-define=API_URL=http://10.0.2.2:3000` (the Android emulator) or your
+computer's address.
 
 The app's API client has a test that runs against a live server. It changes
 shelf data (status, rating, notes) for The Alchemist, so point it at a throwaway

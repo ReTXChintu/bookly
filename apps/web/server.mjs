@@ -20,7 +20,7 @@ const certPath = (process.env.SSL_CERT_PATH || "").trim();
 const keyPath = (process.env.SSL_KEY_PATH || "").trim();
 const tls = Boolean(certPath && keyPath);
 
-const app = next({ dev: false, dir });
+const app = next({ dev: false, dir, port });
 await app.prepare();
 const handle = app.getRequestHandler();
 

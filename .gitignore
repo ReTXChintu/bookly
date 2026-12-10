@@ -43,3 +43,6 @@ Thumbs.db
 
 # Narrated samples of a copyrighted book, used only to choose a voice
 services/tts/samples/
+
+# The route that serves the Android app is a folder named like a file; it is code, not a build.
+!apps/web/src/app/Bookly.apk/
