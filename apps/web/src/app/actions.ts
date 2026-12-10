@@ -1,0 +1,149 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { checkPassword, endSession, hasPassword, requireUser, setPassword, startSession } from "@/lib/auth";
+import { loadBook, removeFromShelf, setMyRating, setNotes, setProgress, setStatus, getShelfEntry } from "@/lib/books";
+import { cancelJob, DEFAULT_VOICE, deleteAudio, isVoice, renarrate } from "@/lib/audio";
+import { deleteSetting, setSetting } from "@/lib/db";
+import { digestErrorMessage, generateDigest } from "@/lib/digest";
+import { disconnectPlay, syncPlay } from "@/lib/play";
+import type { ShelfStatus } from "@/lib/types";
+
+const MIN_PASSWORD = 8;
+const STATUSES: ShelfStatus[] = ["want", "reading", "read", "library"];
+
+function text(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+// --- sign-in ---------------------------------------------------------------
+
+export async function setupAction(form: FormData): Promise<void> {
+  if (hasPassword()) redirect("/login");
+  const password = text(form, "password");
+  if (password.length < MIN_PASSWORD) redirect("/setup?error=short");
+  if (password !== text(form, "confirm")) redirect("/setup?error=mismatch");
+  setPassword(password);
+  await startSession();
+  redirect("/");
+}
+
+export async function loginAction(form: FormData): Promise<void> {
+  if (!checkPassword(text(form, "password"))) {
+    await new Promise((resolve) => setTimeout(resolve, 600)); // slows down guessing
+    redirect("/login?error=1");
+  }
+  await startSession();
+  redirect("/");
+}
+
+export async function logoutAction(): Promise<void> {
+  await endSession();
+  redirect("/login");
+}
+
+export async function changePasswordAction(form: FormData): Promise<void> {
+  await requireUser();
+  if (!checkPassword(text(form, "current"))) redirect("/admin?password=wrong");
+  const next = text(form, "next");
+  if (next.length < MIN_PASSWORD) redirect("/admin?password=short");
+  setPassword(next);
+  await startSession();
+  redirect("/admin?password=changed");
+}
+
+// --- shelves ---------------------------------------------------------------
+
+export async function shelfAction(form: FormData): Promise<void> {
+  await requireUser();
+  const bookId = text(form, "bookId");
+  const intent = text(form, "intent");
+  const book = await loadBook(bookId);
+  if (!book) return;
+
+  if (intent === "remove") {
+    removeFromShelf(bookId);
+  } else if (intent === "status") {
+    const status = text(form, "status") as ShelfStatus;
+    if (STATUSES.includes(status)) setStatus(bookId, status);
+  } else if (getShelfEntry(bookId)) {
+    if (intent === "rating") {
+      const rating = Number(text(form, "rating"));
+      setMyRating(bookId, rating >= 1 && rating <= 5 ? rating : undefined);
+    } else if (intent === "notes") {
+      setNotes(bookId, text(form, "notes"));
+    } else if (intent === "progress") {
+      const percent = Number(text(form, "percent"));
+      if (Number.isFinite(percent)) setProgress(bookId, percent / 100);
+    }
+  }
+  revalidatePath(`/book/${bookId}`);
+  revalidatePath("/");
+}
+
+// --- audiobook ---------------------------------------------------------------
+
+export async function audioAction(form: FormData): Promise<void> {
+  await requireUser();
+  const bookId = text(form, "bookId");
+  try {
+    const intent = text(form, "intent");
+    const voice = text(form, "model");
+    if (intent === "cancel") await cancelJob(bookId);
+    else if (intent === "delete") await deleteAudio(bookId);
+    else if (intent === "renarrate") renarrate(bookId, isVoice(voice) ? voice : DEFAULT_VOICE);
+  } catch {
+    // The narration machine could not be reached; the page shows the unchanged state.
+  }
+  revalidatePath(`/book/${bookId}`);
+  revalidatePath("/admin");
+}
+
+// --- review digest -----------------------------------------------------------
+
+export async function digestAction(bookId: string): Promise<{ error?: string }> {
+  await requireUser();
+  const book = await loadBook(bookId);
+  if (!book) return { error: "Book not found." };
+  try {
+    await generateDigest(book);
+  } catch (error) {
+    return { error: digestErrorMessage(error) };
+  }
+  revalidatePath(`/book/${bookId}`);
+  return {};
+}
+
+// --- admin -----------------------------------------------------------------
+
+/** Saves the fields that were filled in; an empty secret field keeps the stored value. */
+export async function saveSettingsAction(form: FormData): Promise<void> {
+  await requireUser();
+  for (const key of ["google_client_id", "google_client_secret", "google_api_key", "anthropic_api_key", "tts_host"]) {
+    if (!form.has(key)) continue;
+    const value = text(form, key).trim();
+    if (value) setSetting(key, value);
+    else if (form.has(`clear_${key}`)) deleteSetting(key);
+  }
+  redirect("/admin?saved=1");
+}
+
+export async function syncPlayAction(): Promise<void> {
+  await requireUser();
+  let outcome = "done";
+  try {
+    await syncPlay();
+  } catch {
+    outcome = "failed"; // the reason is in the sync log shown on the page
+  }
+  revalidatePath("/");
+  redirect(`/admin?sync=${outcome}`);
+}
+
+export async function disconnectPlayAction(): Promise<void> {
+  await requireUser();
+  disconnectPlay();
+  redirect("/admin");
+}

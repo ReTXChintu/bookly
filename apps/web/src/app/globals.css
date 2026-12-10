@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+/* Colour tokens from the design's Foundations page. Light is the default on the web. */
+:root {
+  --background: #f7f4ee;
+  --surface: #fdfbf7;
+  --surface-2: #efebe3;
+  --border: #e0dacd;
+  /* The stronger line around inputs and buttons. */
+  --control: #d6cfc0;
+  /* The empty part of a progress bar. */
+  --track: #e6e0d4;
+  --foreground: #1f1b16;
+  /* Running text that is quieter than a title but still read in full. */
+  --body: #3f382f;
+  --muted: #6f675b;
+  --accent: #9a4a1c;
+  --accent-contrast: #fff8f1;
+  --accent-soft: #f8ebe0;
+  --danger: #a12a2a;
+  --danger-soft: #fbf0ee;
+  --danger-line: #e3b9b9;
+  --ok: #5d7a4f;
+  --ok-soft: #e2ead6;
+  --ok-ink: #2c4a26;
+  --fail-soft: #f6dede;
+  --fail-ink: #8a1f1f;
+  --cover-shadow: rgba(31, 27, 22, 0.16);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #14120f;
+    --surface: #1d1a16;
+    --surface-2: #29251f;
+    --border: #38332b;
+    --control: #4a443a;
+    --track: #38332b;
+    --foreground: #ece7de;
+    --body: #cfc8bb;
+    --muted: #a39a8b;
+    --accent: #e0935f;
+    --accent-contrast: #1a120b;
+    --accent-soft: #33241a;
+    --danger: #ec8a8a;
+    --danger-soft: #2b1b19;
+    --danger-line: #6a3434;
+    --ok: #8fb07c;
+    --ok-soft: #26331f;
+    --ok-ink: #c3dab3;
+    --fail-soft: #3d2020;
+    --fail-ink: #f2b0b0;
+    --cover-shadow: rgba(0, 0, 0, 0.4);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-control: var(--control);
+  --color-track: var(--track);
+  --color-foreground: var(--foreground);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-ink: var(--ok-ink);
+  --color-fail-soft: var(--fail-soft);
+  --color-fail-ink: var(--fail-ink);
+  --font-sans: var(--font-figtree);
+  --font-reading: var(--font-literata), Georgia, serif;
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  /* Body text is 16 px on phones and 15 px from tablets up. */
+  font-size: 16px;
+  line-height: 1.5;
+}
+@media (min-width: 48rem) {
+  body {
+    font-size: 15px;
+  }
+}
+
+@layer base {
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button,
+  summary,
+  select,
+  label:has(input[type="radio"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  /* Inputs: 48 px high, 12 px corners, on the page colour so they read as wells inside a card. */
+  .field {
+    @apply block h-12 w-full min-w-0 rounded-xl border border-control bg-background px-3.5 text-base text-foreground placeholder:text-muted md:text-[15px];
+  }
+  textarea.field {
+    @apply h-auto py-3 leading-normal;
+  }
+  input[type="file"].field {
+    @apply h-auto py-2 text-sm file:mr-3 file:h-8 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:text-sm file:font-semibold file:text-foreground;
+  }
+
+  /* Buttons: secondary by default. 44 px high; .btn-lg is the 48 px size used in forms. */
+  .btn {
+    @apply inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-control bg-surface px-4 text-[15px] font-semibold whitespace-nowrap text-foreground transition hover:bg-surface-2 disabled:opacity-60;
+  }
+  .btn-lg {
+    @apply h-12 px-[18px];
+  }
+  .btn-primary {
+    @apply border-accent bg-accent font-bold text-accent-contrast hover:bg-accent hover:opacity-90;
+  }
+  .btn-danger {
+    @apply border-danger bg-transparent text-danger hover:bg-danger-soft;
+  }
+  /* A secondary button that sits on a card, so it takes the page colour. */
+  .btn-inset {
+    @apply bg-background;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-border bg-surface p-5;
+  }
+  .label {
+    @apply block text-sm font-semibold;
+  }
+  .hint {
+    @apply text-[13px] leading-normal text-muted;
+  }
+  /* Screen title, section title and card title, all in the reading face. */
+  .title-screen {
+    @apply font-reading text-[30px] leading-[1.1] font-medium md:text-4xl;
+  }
+  .title-section {
+    @apply font-reading text-2xl leading-tight font-medium;
+  }
+  .title-card {
+    @apply font-reading text-[22px] leading-tight font-medium;
+  }
+  /* Shelf heading: 13 px capitals with wide tracking. */
+  .eyebrow {
+    @apply text-[13px] font-semibold tracking-[0.12em] text-muted uppercase;
+  }
+  .bar {
+    @apply h-1.5 overflow-hidden rounded-full bg-track;
+  }
+  .bar > * {
+    @apply block h-full rounded-full bg-accent;
+  }
+  .pill {
+    @apply inline-flex h-[26px] items-center gap-1.5 rounded-full bg-surface-2 px-2.5 text-[13px] font-bold whitespace-nowrap text-body;
+  }
+  .pill-ok {
+    @apply bg-ok-soft text-ok-ink;
+  }
+  .pill-fail {
+    @apply bg-fail-soft text-fail-ink;
+  }
+  .pill-accent {
+    @apply bg-accent text-accent-contrast;
+  }
+  /* A message box: neutral for "saved", red for something that went wrong. */
+  .notice {
+    @apply rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm leading-snug text-foreground;
+  }
+  .notice-danger {
+    @apply border-danger-line bg-danger-soft text-danger;
+  }
+  .link {
+    @apply font-semibold text-accent hover:underline;
+  }
+
+  /* Tables in cards: rounded outer line, hairlines between rows. */
+  .table-card {
+    @apply w-full border-separate border-spacing-0 overflow-clip rounded-xl border border-border text-[15px];
+  }
+  .table-card thead th {
+    @apply border-b border-border px-4 py-3 text-left text-[13px] font-semibold text-muted;
+  }
+  .table-card tbody :where(td, th) {
+    @apply border-b border-surface-2 px-4 py-3 text-left;
+  }
+  .table-card tbody tr:last-child :where(td, th) {
+    @apply border-b-0;
+  }
+}
+
+/* The small "is reading" mark in the player: three bars that move while the voice speaks. */
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.eq i {
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--r-accent, var(--accent));
+  transform-origin: bottom;
+  transform: scaleY(0.3);
+}
+.eq-on i {
+  animation: eq 0.9s ease-in-out infinite;
+}
+.eq-on i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.eq-on i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-on i { animation: none; transform: scaleY(0.65); }
+}
+
+/* The player's panes scroll without showing a scrollbar, as in the design. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The player's position slider, drawn as the design's thin progress line. */
+.seek {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+.seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--r-accent) var(--seek, 0%), var(--r-panel-2) var(--seek, 0%));
+}
+.seek::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--r-panel-2);
+}
+.seek::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--r-accent);
+}
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--r-accent);
+}
+.seek::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--r-accent);
+}
+
+kbd {
+  border: 1px solid var(--r-line, var(--border));
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: var(--r-bg, var(--background));
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+}

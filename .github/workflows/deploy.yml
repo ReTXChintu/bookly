@@ -1,0 +1,74 @@
+name: Deploy
+
+# Pushing a version tag (v1.2.3) checks that the web app builds, then deploys that tag to the
+# server: scripts/deploy.sh runs there over SSH (checkout, install, build, PM2 reload, health check).
+#
+# Repository secrets it needs (Settings > Secrets and variables > Actions):
+#   VPS_HOST, VPS_USER, VPS_SSH_KEY, and VPS_SSH_PASSPHRASE if the key has one.
+# Optional variable VPS_APP_DIR (default /opt/var/bookly).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag to deploy (e.g. v1.2.3)
+        required: true
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REF: ${{ github.event.inputs.ref || github.ref_name }}
+
+jobs:
+  web:
+    name: Build check (web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+
+  deploy:
+    name: Deploy to the server
+    needs: [web]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/var/bookly' }}
+    steps:
+      - name: Update the code, build and reload PM2
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_REF: ${{ env.REF }}
+          APP_DIR: ${{ env.APP_DIR }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
+          envs: DEPLOY_REF,APP_DIR
+          command_timeout: 20m
+          script: |
+            # A non-interactive SSH shell does not read ~/.bashrc, so nvm (and node, pnpm, pm2) is
+            # not loaded. Load it before `set -e`: nvm's own scripts return non-zero in normal use.
+            export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+              . "$NVM_DIR/nvm.sh"
+              nvm use >/dev/null 2>&1 || nvm use 24 >/dev/null 2>&1 || true
+            fi
+            set -euo pipefail
+            cd "$APP_DIR"
+            bash scripts/deploy.sh "$DEPLOY_REF"

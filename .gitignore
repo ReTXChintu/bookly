@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Web app (apps/web): build output and the live data (database, EPUBs, audio)
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+apps/web/data/
+
+# Mobile app (apps/mobile): Flutter and Android build output
+.dart_tool/
+.flutter-plugins-dependencies
+apps/mobile/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/.kotlin/
+apps/mobile/android/local.properties
+apps/mobile/ios/Flutter/ephemeral/
+
+# Narration scripts (services/tts)
+__pycache__/
+*.pyc
+.venv*/
+
+# The owner's books and built artefacts
+books/
+dist/
+*.apk
+*.aab
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Editors, OS, logs
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+
+# Narrated samples of a copyrighted book, used only to choose a voice
+services/tts/samples/

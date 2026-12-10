@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The audio plugin looks up its notification icons (play, pause, skip) by name at
+     run time. The release build's resource shrinker cannot see that and deletes
+     them, which breaks the lock-screen controls. Keep every drawable. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/*" />
