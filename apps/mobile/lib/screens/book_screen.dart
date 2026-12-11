@@ -21,6 +21,8 @@ class _BookScreenState extends State<BookScreen> {
   bool _wholeDescription = false;
   bool _wholeReception = false;
   bool _allReviews = false;
+  // Reviews with spoilers the reader has chosen to see, by their place in the list.
+  final _openSpoilers = <int>{};
   final _notes = TextEditingController();
   double? _draggedProgress;
 
@@ -239,6 +241,8 @@ class _BookScreenState extends State<BookScreen> {
         _digest(detail),
         if (detail.opinions?.reception != null) _critics(detail.opinions!.reception!),
         if (detail.opinions != null && detail.opinions!.reviews.isNotEmpty) _reviews(detail.opinions!),
+        if (detail.opinions != null && (detail.opinions!.critics.isNotEmpty || detail.opinions!.bestseller != null)) _press(detail.opinions!),
+        if (detail.opinions != null && detail.opinions!.discussions.isNotEmpty) _reddit(detail.opinions!.discussions),
         _shelf(detail),
         _audio(detail),
       ],
@@ -407,7 +411,23 @@ class _BookScreenState extends State<BookScreen> {
                     child: Text(review.title!, style: sans(15, weight: FontWeight.w600, color: c.text)),
                   ),
                 const SizedBox(height: 6),
-                Text(review.text, style: serif(15, color: c.prose, height: 1.6)),
+                if (review.spoiler && !_openSpoilers.contains(i))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                        foregroundColor: c.accent,
+                        textStyle: sans(14, weight: FontWeight.w600),
+                      ),
+                      onPressed: () => setState(() => _openSpoilers.add(i)),
+                      icon: BkIcon(BkIcons.down, size: 16, color: c.accent),
+                      label: const Text('Contains spoilers. Show the review'),
+                    ),
+                  )
+                else
+                  Text(review.text, style: serif(15, color: c.prose, height: 1.6)),
                 const SizedBox(height: 8),
                 Text(
                   [review.author, if (review.sourceName.isNotEmpty) 'on ${review.sourceName}', if (review.date != null) '${review.date!.year}'].join(' · '),
@@ -426,14 +446,130 @@ class _BookScreenState extends State<BookScreen> {
               child: Text(_allReviews ? 'Show fewer reviews' : 'Show $more more ${more == 1 ? 'review' : 'reviews'}'),
             ),
           ),
-        if (opinions.reviewsUrl != null)
+        // Older servers name only Apple's page.
+        for (final link in opinions.reviewLinks.isNotEmpty
+            ? opinions.reviewLinks
+            : [if (opinions.reviewsUrl != null) (name: 'Apple Books', url: opinions.reviewsUrl!)])
           InkWell(
-            onTap: () => launchUrl(Uri.parse(opinions.reviewsUrl!), mode: LaunchMode.externalApplication),
+            onTap: () => launchUrl(Uri.parse(link.url), mode: LaunchMode.externalApplication),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('Written by readers on Apple Books, most helpful first. Tap to open it.', style: sans(13, color: c.muted, height: 1.4)),
+              child: Text('Written by readers on ${link.name}, most helpful first. Tap to open it.', style: sans(13, color: c.muted, height: 1.4)),
             ),
           ),
+      ],
+    );
+  }
+
+  /// The New York Times's reviews and its best-seller run.
+  Widget _press(Opinions opinions) {
+    final c = Bk.of(context);
+    final run = opinions.bestseller;
+    return _Section(
+      title: 'From the press',
+      children: [
+        if (run != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            margin: EdgeInsets.only(bottom: opinions.critics.isEmpty ? 0 : 12),
+            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(14)),
+            child: Text(
+              [
+                'On The New York Times best-seller list for ${plural(run.weeks, 'week')}, reaching No. ${run.bestRank}',
+                if (run.lists.isNotEmpty) ' on ${run.lists.join(' and ')}',
+                if (run.firstDate != null) ', first listed ${_shortDate(run.firstDate!)}',
+                '.',
+              ].join(),
+              style: sans(14, color: c.prose, height: 1.45),
+            ),
+          ),
+        for (final (i, review) in opinions.critics.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _Card(
+            child: InkWell(
+              onTap: () => launchUrl(Uri.parse(review.url), mode: LaunchMode.externalApplication),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(review.headline, style: sans(15, weight: FontWeight.w600, color: c.text)),
+                  if (review.summary != null) ...[
+                    const SizedBox(height: 6),
+                    Text(review.summary!, style: serif(15, color: c.prose, height: 1.6)),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    [review.sourceName, if (review.date != null) _shortDate(review.date!), 'Tap to read it'].join(' · '),
+                    style: sans(12, color: c.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        InkWell(
+          onTap: () => launchUrl(Uri.parse('https://developer.nytimes.com'), mode: LaunchMode.externalApplication),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Text('Data provided by The New York Times.', style: sans(13, color: c.muted, height: 1.4)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Reddit threads about the book, with a couple of their top comments.
+  Widget _reddit(List<Discussion> threads) {
+    final c = Bk.of(context);
+    return _Section(
+      title: 'Talked about on Reddit',
+      children: [
+        for (final (i, thread) in threads.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  onTap: () => launchUrl(Uri.parse(thread.url), mode: LaunchMode.externalApplication),
+                  child: Text(thread.title, style: sans(15, weight: FontWeight.w600, color: c.text, height: 1.35)),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    'r/${thread.subreddit}',
+                    '${countText(thread.score)} ${thread.score == 1 ? 'point' : 'points'}',
+                    '${countText(thread.comments)} ${thread.comments == 1 ? 'comment' : 'comments'}',
+                    if (thread.date != null) _shortDate(thread.date!),
+                  ].join(' · '),
+                  style: sans(12, color: c.muted),
+                ),
+                for (final quote in thread.quotes)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.only(left: 12),
+                    decoration: BoxDecoration(
+                      border: Border(left: BorderSide(color: c.border, width: 2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(quote.text, style: serif(15, color: c.prose, height: 1.55)),
+                        const SizedBox(height: 4),
+                        Text('u/${quote.author} · ${countText(quote.score)} ${quote.score == 1 ? 'point' : 'points'}', style: sans(12, color: c.muted)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'Threads in Reddit’s book communities that name the book, the most talked-about first. Tap a thread to open it.',
+            style: sans(13, color: c.muted, height: 1.4),
+          ),
+        ),
       ],
     );
   }
@@ -810,6 +946,11 @@ class _BookScreenState extends State<BookScreen> {
     );
   }
 }
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "4 Dec 2026", as the web app writes dates.
+String _shortDate(DateTime date) => '${date.day} ${_months[date.month - 1]} ${date.year}';
 
 /// A part of the book's page: a rule, a title in the reading face, then its content.
 class _Section extends StatelessWidget {
