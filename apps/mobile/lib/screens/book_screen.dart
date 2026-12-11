@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets.dart';
+import 'author_screen.dart';
 import 'home_screen.dart' show openPlayer;
 
 class BookScreen extends StatefulWidget {
@@ -23,6 +24,9 @@ class _BookScreenState extends State<BookScreen> {
   bool _allReviews = false;
   final _notes = TextEditingController();
   double? _draggedProgress;
+
+  /// The "Series" section, which the "Book 2 of 9" line under the title scrolls to.
+  final _seriesKey = GlobalKey();
 
   Api get _api => AppScope.of(context).session.api!;
 
@@ -194,8 +198,23 @@ class _BookScreenState extends State<BookScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(book.subtitle!, style: sans(14, color: c.muted, height: 1.35)),
                       ),
-                    const SizedBox(height: 6),
-                    Text(book.authorLine, style: sans(16, color: c.text)),
+                    if (detail.series != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: InkWell(
+                          onTap: () {
+                            final target = _seriesKey.currentContext;
+                            if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(detail.series!.line, style: sans(14, weight: FontWeight.w600, color: c.accent, height: 1.3)),
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 6),
+                    _authors(book),
                     const SizedBox(height: 6),
                     if (meta.isNotEmpty) Text(meta.join(' · '), style: sans(13, color: c.muted, height: 1.4)),
                     const Spacer(),
@@ -235,12 +254,102 @@ class _BookScreenState extends State<BookScreen> {
           ),
         ],
         if (book.description != null && book.description!.trim().isNotEmpty) ...[const SizedBox(height: 28), _description(book.description!.trim())],
+        if (detail.series != null) _series(detail.series!),
         if (sources.isNotEmpty) _ratings(sources),
         _digest(detail),
         if (detail.opinions?.reception != null) _critics(detail.opinions!.reception!),
         if (detail.opinions != null && detail.opinions!.reviews.isNotEmpty) _reviews(detail.opinions!),
         _shelf(detail),
         _audio(detail),
+      ],
+    );
+  }
+
+  void _openAuthor(String name) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => AuthorScreen(nameOrKey: name, bookId: widget.bookId)));
+  }
+
+  /// The author names, each opening the author's screen.
+  Widget _authors(Book book) {
+    final c = Bk.of(context);
+    if (book.authors.isEmpty) return Text(book.authorLine, style: sans(16, color: c.text));
+    return Wrap(
+      children: [
+        for (final (i, name) in book.authors.indexed)
+          Semantics(
+            link: true,
+            label: 'About $name',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: () => _openAuthor(name),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: name,
+                        style: sans(16, color: c.text).copyWith(decoration: TextDecoration.underline, decorationColor: c.border, decorationThickness: 1.5),
+                      ),
+                      if (i < book.authors.length - 1) TextSpan(text: ', ', style: sans(16, color: c.text)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The books of the series in reading order: which are on the shelves, and which to read next.
+  Widget _series(SeriesInfo series) {
+    final c = Bk.of(context);
+    final finished = series.books.where((b) => b.status == 'read').length;
+    final line = MediaQuery.textScalerOf(context).scale(13) * 1.3;
+    final chip = MediaQuery.textScalerOf(context).scale(22);
+    return _Section(
+      key: _seriesKey,
+      title: 'Series',
+      gap: 6,
+      children: [
+        Text(
+          [
+            series.numbered ? '${series.name}: ${plural(series.total, 'book')} in reading order' : '${series.name}: in order of publication',
+            if (finished > 0) 'you have finished $finished',
+          ].join(', '),
+          style: sans(13, color: c.muted, height: 1.45),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 144 + 8 + line + 2 + line * 2 + 4 + line + 8 + chip,
+          child: ListView.separated(
+            // The row runs to the screen's edges, with its first cover in line with the text.
+            clipBehavior: Clip.none,
+            scrollDirection: Axis.horizontal,
+            itemCount: series.books.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) {
+              final member = series.books[i];
+              return _SeriesCover(
+                member,
+                numbered: series.numbered,
+                nextLabel: series.nextLabel,
+                onTap: member.id == null || member.current
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookScreen(bookId: member.id!))),
+              );
+            },
+          ),
+        ),
+        if (series.url != null)
+          InkWell(
+            onTap: () => launchUrl(Uri.parse(series.url!), mode: LaunchMode.externalApplication),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('From ${series.sourceName}. Tap to open it.', style: sans(13, color: c.muted, height: 1.4)),
+            ),
+          ),
       ],
     );
   }
@@ -813,7 +922,7 @@ class _BookScreenState extends State<BookScreen> {
 
 /// A part of the book's page: a rule, a title in the reading face, then its content.
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children, this.gap = 14});
+  const _Section({super.key, required this.title, required this.children, this.gap = 14});
   final String title;
   final List<Widget> children;
 
@@ -842,6 +951,109 @@ class _Section extends StatelessWidget {
           SizedBox(height: gap),
           ...children,
         ],
+      ),
+    );
+  }
+}
+
+/// A book in the series row: cover, its number, title, year and rating, and a mark for this book, its shelf, or "Read next".
+class _SeriesCover extends StatelessWidget {
+  const _SeriesCover(this.member, {required this.numbered, required this.nextLabel, required this.onTap});
+  final SeriesBook member;
+  final bool numbered;
+  final String? nextLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Bk.of(context);
+    final book = member.book;
+    final rating = book.bestRating;
+    final status = member.status;
+    final Widget? mark = member.current
+        ? const _Mark('This book')
+        : member.next && nextLabel != null
+        ? _Mark(nextLabel!, accent: true)
+        : status == 'read'
+        ? const TickChip('Finished')
+        : status == 'reading'
+        ? const _Mark('Reading', accent: true)
+        : status == 'want'
+        ? const _Mark('Want to read')
+        : status == 'library'
+        ? const _Mark('In library')
+        : null;
+    return Semantics(
+      button: onTap != null,
+      label: [
+        if (numbered && member.position != null) 'Book ${member.position}',
+        book.title,
+        if (member.current) 'this book',
+        if (member.next && nextLabel != null) nextLabel!,
+        if (status != null) shelfNames[status] ?? status,
+      ].join(', '),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: SizedBox(
+          width: 96,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                decoration: member.next
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.accent, width: 2),
+                      )
+                    : null,
+                padding: member.next ? const EdgeInsets.all(2) : const EdgeInsets.all(4),
+                child: Opacity(opacity: member.id == null ? 0.8 : 1, child: Cover(book, width: 88)),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                numbered && member.position != null ? 'BOOK ${member.position}' : (book.year ?? ''),
+                maxLines: 1,
+                style: sans(11, weight: FontWeight.w600, color: c.muted, height: 1.3).copyWith(letterSpacing: 0.9),
+              ),
+              const SizedBox(height: 2),
+              Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w600, color: c.text, height: 1.3)),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  if (numbered && book.year != null) ...[Text(book.year!, style: sans(13, color: c.muted, height: 1.3)), const SizedBox(width: 6)],
+                  if (rating != null) StarRating(rating),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ?mark,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small pill: plain, or in the accent for the book to read next.
+class _Mark extends StatelessWidget {
+  const _Mark(this.label, {this.accent = false});
+  final String label;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Bk.of(context);
+    return Container(
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: accent ? c.accent : c.surface2, borderRadius: BorderRadius.circular(11)),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: sans(12, weight: FontWeight.w600, color: accent ? c.onAccent : c.text, height: 1),
       ),
     );
   }

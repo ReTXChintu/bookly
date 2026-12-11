@@ -292,6 +292,74 @@ class Opinions {
   final int? read;
 }
 
+/// One book of a series, in the order the series runs.
+class SeriesBook {
+  SeriesBook.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as String?,
+      position = j['position'] as String?,
+      current = j['current'] as bool? ?? false,
+      next = j['next'] as bool? ?? false,
+      status = j['status'] as String?,
+      book = Book.fromJson({...j, 'id': j['id'] ?? 'series:${j['title']}', 'published': j['year']});
+
+  /// The Bookly book id; null when the book could not be found in the catalogue, so it has no screen.
+  final String? id;
+
+  /// Its place in the series: "1", "2", "0.5"; null for books outside the numbered run.
+  final String? position;
+
+  /// The book whose screen this is.
+  final bool current;
+
+  /// The one to read next.
+  final bool next;
+
+  /// The owner's shelf it is on: want | reading | read | library.
+  final String? status;
+
+  /// Title, authors, cover, year and ratings, for the usual cover and rating widgets.
+  final Book book;
+}
+
+/// The series a book is in, as the server found it (Wikidata, or Open Library's editions).
+class SeriesInfo {
+  SeriesInfo.fromJson(Map<String, dynamic> j)
+    : name = j['name'] as String,
+      source = j['source'] as String? ?? 'wikidata',
+      url = j['url'] as String?,
+      numbered = j['order'] == 'number',
+      total = (j['total'] as num? ?? 0).toInt(),
+      position = j['position'] as String?,
+      nextLabel = j['nextLabel'] as String?,
+      books = [for (final b in j['books'] as List? ?? []) SeriesBook.fromJson(b as Map<String, dynamic>)];
+
+  final String name;
+  final String source;
+  final String? url;
+
+  /// The source numbers the books; otherwise they are in order of publication.
+  final bool numbered;
+
+  /// How many books have a whole number.
+  final int total;
+
+  /// This book's place, "2".
+  final String? position;
+
+  /// "Read next" or "Start here", for the book marked [SeriesBook.next].
+  final String? nextLabel;
+  final List<SeriesBook> books;
+
+  String get sourceName => source == 'wikidata' ? 'Wikidata' : 'Open Library';
+
+  /// "Book 2 of 9 in The Expanse".
+  String get line => position == null
+      ? 'Part of $name'
+      : numbered
+      ? 'Book $position of $total in $name'
+      : 'Book $position in $name';
+}
+
 /// Everything shown on a book's screen.
 class BookDetail {
   BookDetail.fromJson(this.raw)
@@ -300,6 +368,7 @@ class BookDetail {
       digest = raw['digest'] == null ? null : Digest.fromJson(raw['digest'] as Map<String, dynamic>),
       digestAvailable = raw['digestAvailable'] as bool? ?? false,
       opinions = raw['opinions'] == null ? null : Opinions.fromJson(raw['opinions'] as Map<String, dynamic>),
+      series = raw['series'] == null ? null : SeriesInfo.fromJson(raw['series'] as Map<String, dynamic>),
       audio = AudioStatus.fromJson(raw['audio']['status'] as Map<String, dynamic>),
       tracks = (raw['audio']['tracks'] as List).map((t) => Track.fromJson(t as Map<String, dynamic>)).toList(),
       start = raw['audio']['start'] == null
@@ -319,9 +388,57 @@ class BookDetail {
 
   /// Ratings, reader reviews and critics' reception; null when the server has none yet.
   final Opinions? opinions;
+
+  /// The series the book is in; null when it is in none, or the server has not looked it up yet.
+  final SeriesInfo? series;
   final AudioStatus audio;
   final List<Track> tracks;
   final StartPoint? start;
+}
+
+/// One of an author's books, with how many Open Library readers shelved it and the owner's shelf.
+class AuthorWork {
+  AuthorWork.fromJson(Map<String, dynamic> j)
+    : book = Book.fromJson(j),
+      readers = (j['readers'] as num? ?? 0).toInt(),
+      status = j['status'] as String?;
+
+  final Book book;
+  final int readers;
+  final String? status;
+}
+
+/// An author's screen: name, photo, a short biography and their books.
+class AuthorPage {
+  AuthorPage.fromJson(Map<String, dynamic> j)
+    : key = j['key'] as String,
+      name = j['name'] as String,
+      years = j['years'] as String?,
+      photoUrl = j['photoUrl'] as String?,
+      bio = j['bio'] as String?,
+      bioSourceName = (j['bioSource'] as Map<String, dynamic>?)?['name'] as String?,
+      bioSourceUrl = (j['bioSource'] as Map<String, dynamic>?)?['url'] as String?,
+      openLibraryUrl = j['openLibraryUrl'] as String?,
+      sort = j['sort'] as String? ?? 'readers',
+      onShelves = (j['onShelves'] as num? ?? 0).toInt(),
+      works = [for (final w in j['works'] as List? ?? []) AuthorWork.fromJson(w as Map<String, dynamic>)];
+
+  /// Open Library author key, OL79034A.
+  final String key;
+  final String name;
+
+  /// "1920–1986".
+  final String? years;
+  final String? photoUrl;
+  final String? bio;
+  final String? bioSourceName;
+  final String? bioSourceUrl;
+  final String? openLibraryUrl;
+
+  /// readers | rating
+  final String sort;
+  final int onShelves;
+  final List<AuthorWork> works;
 }
 
 /// One row of the home feed: books suggested for a stated reason.
@@ -438,6 +555,14 @@ class Api {
   }
 
   Future<BookDetail> book(String id) async => BookDetail.fromJson(await _get('/api/v1/books/$id'));
+
+  /// An author's page. [nameOrKey] is an Open Library key or the name as a book gives it;
+  /// [bookId] says which book it came from, to pick the right author of that name.
+  Future<AuthorPage> author(String nameOrKey, {String? bookId, String sort = 'readers'}) async {
+    final query = [if (bookId != null) 'book=${Uri.encodeQueryComponent(bookId)}', if (sort != 'readers') 'sort=$sort'].join('&');
+    final data = await _get('/api/v1/authors/${Uri.encodeComponent(nameOrKey)}${query.isEmpty ? '' : '?$query'}');
+    return AuthorPage.fromJson(data['author'] as Map<String, dynamic>);
+  }
 
   /// [change] may hold status, progress (0 to 1), rating (1 to 5, 0 clears), notes, or remove: true.
   Future<BookDetail> updateShelf(String id, Map<String, Object?> change) async => BookDetail.fromJson(await _write('POST', '/api/v1/books/$id/shelf', change));
