@@ -548,6 +548,9 @@ class _ShelvesTabState extends State<ShelvesTab> {
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
                           ..showSnackBar(SnackBar(
+                            // A snack bar with an action stays until dismissed unless told otherwise.
+                            persist: false,
+                            duration: const Duration(seconds: 5),
                             content: Text('${book.title} hidden from your suggestions'),
                             action: SnackBarAction(label: 'Undo', onPressed: () => store.train(book.id, null).then((_) => store.loadFeed())),
                           ));
