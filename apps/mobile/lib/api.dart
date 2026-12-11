@@ -245,7 +245,8 @@ class ReaderReview {
       title = j['title'] as String?,
       text = j['text'] as String,
       rating = (j['rating'] as num?)?.toInt(),
-      date = j['date'] == null ? null : DateTime.tryParse(j['date'] as String);
+      date = j['date'] == null ? null : DateTime.tryParse(j['date'] as String),
+      spoiler = j['spoiler'] as bool? ?? false;
 
   final String sourceName;
   final String author;
@@ -253,6 +254,73 @@ class ReaderReview {
   final String text;
   final int? rating;
   final DateTime? date;
+
+  /// The reviewer marked it as giving away the story: shown only when asked for.
+  final bool spoiler;
+}
+
+/// A review in the press (the New York Times).
+class CriticReview {
+  CriticReview.fromJson(Map<String, dynamic> j)
+    : sourceName = j['sourceName'] as String? ?? 'The New York Times',
+      headline = j['headline'] as String? ?? 'Review',
+      byline = j['byline'] as String?,
+      date = j['date'] == null ? null : DateTime.tryParse(j['date'] as String),
+      summary = j['summary'] as String?,
+      url = j['url'] as String;
+
+  final String sourceName;
+  final String headline;
+  final String? byline;
+  final DateTime? date;
+  final String? summary;
+  final String url;
+}
+
+/// The book's run on the New York Times best-seller lists.
+class Bestseller {
+  Bestseller.fromJson(Map<String, dynamic> j)
+    : weeks = (j['weeks'] as num).toInt(),
+      bestRank = (j['bestRank'] as num).toInt(),
+      lists = [for (final l in j['lists'] as List? ?? []) l as String],
+      firstDate = j['firstDate'] == null ? null : DateTime.tryParse(j['firstDate'] as String);
+
+  final int weeks;
+  final int bestRank;
+  final List<String> lists;
+  final DateTime? firstDate;
+}
+
+/// A comment quoted from a Reddit thread.
+class RedditQuote {
+  RedditQuote.fromJson(Map<String, dynamic> j)
+    : author = j['author'] as String? ?? '',
+      text = j['text'] as String,
+      score = (j['score'] as num?)?.toInt() ?? 0;
+
+  final String author;
+  final String text;
+  final int score;
+}
+
+/// A Reddit thread about the book.
+class Discussion {
+  Discussion.fromJson(Map<String, dynamic> j)
+    : subreddit = j['subreddit'] as String? ?? '',
+      title = j['title'] as String,
+      url = j['url'] as String,
+      score = (j['score'] as num?)?.toInt() ?? 0,
+      comments = (j['comments'] as num?)?.toInt() ?? 0,
+      date = j['date'] == null ? null : DateTime.tryParse(j['date'] as String),
+      quotes = [for (final q in j['quotes'] as List? ?? []) RedditQuote.fromJson(q as Map<String, dynamic>)];
+
+  final String subreddit;
+  final String title;
+  final String url;
+  final int score;
+  final int comments;
+  final DateTime? date;
+  final List<RedditQuote> quotes;
 }
 
 /// What critics said: the reception section of the book's Wikipedia article.
@@ -276,6 +344,12 @@ class Opinions {
       reviews = [for (final r in j['reviews'] as List? ?? []) ReaderReview.fromJson(r as Map<String, dynamic>)],
       reception = j['reception'] == null ? null : Reception.fromJson(j['reception'] as Map<String, dynamic>),
       reviewsUrl = j['reviewsUrl'] as String?,
+      reviewLinks = [
+        for (final l in j['reviewLinks'] as List? ?? []) (name: (l as Map<String, dynamic>)['name'] as String, url: l['url'] as String),
+      ],
+      critics = [for (final c in j['critics'] as List? ?? []) CriticReview.fromJson(c as Map<String, dynamic>)],
+      bestseller = j['bestseller'] == null ? null : Bestseller.fromJson(j['bestseller'] as Map<String, dynamic>),
+      discussions = [for (final d in j['discussions'] as List? ?? []) Discussion.fromJson(d as Map<String, dynamic>)],
       wantToRead = ((j['readers'] as Map<String, dynamic>?)?['wantToRead'] as num?)?.toInt(),
       reading = ((j['readers'] as Map<String, dynamic>?)?['reading'] as num?)?.toInt(),
       read = ((j['readers'] as Map<String, dynamic>?)?['read'] as num?)?.toInt();
@@ -285,6 +359,16 @@ class Opinions {
   final List<ReaderReview> reviews;
   final Reception? reception;
   final String? reviewsUrl;
+
+  /// Where the reader reviews can be read in full, one link a source (empty from older servers).
+  final List<({String name, String url})> reviewLinks;
+
+  /// The New York Times's reviews, newest first, and its best-seller run.
+  final List<CriticReview> critics;
+  final Bestseller? bestseller;
+
+  /// Reddit threads about the book, the most talked-about first.
+  final List<Discussion> discussions;
 
   /// Open Library readers who want to read it, are reading it, and have read it.
   final int? wantToRead;
