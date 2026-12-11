@@ -336,6 +336,25 @@ class SuggestionGroup {
   final List<Book> books;
 }
 
+/// The home feed as the server works it out: the rows, the genres it can be narrowed to, which
+/// genre is shown, how many books are hidden, and what the reader already said about the books shown.
+class Feed {
+  Feed.fromJson(Map<String, dynamic> j)
+    : groups = [for (final g in j['groups'] as List? ?? []) SuggestionGroup.fromJson(g as Map<String, dynamic>)],
+      genres = [for (final g in j['genres'] as List? ?? []) (id: (g as Map<String, dynamic>)['id'] as String, label: g['label'] as String)],
+      genre = j['genre'] as String?,
+      hidden = (j['hidden'] as num? ?? 0).toInt(),
+      feedback = {for (final e in (j['feedback'] as Map<String, dynamic>? ?? {}).entries) e.key: e.value as String};
+
+  final List<SuggestionGroup> groups;
+  final List<({String id, String label})> genres;
+  final String? genre;
+  int hidden;
+
+  /// Book id -> "more" or "hide".
+  final Map<String, String> feedback;
+}
+
 class SearchResult {
   SearchResult(this.books, this.notices);
   final List<Book> books;
@@ -432,9 +451,22 @@ class Api {
   }
 
   /// The home feed: books suggested from what is on the shelves.
-  Future<List<SuggestionGroup>> suggestions() async {
-    final data = await _get('/api/v1/suggestions');
-    return [for (final g in data['groups'] as List? ?? []) SuggestionGroup.fromJson(g as Map<String, dynamic>)];
+  Future<Feed> feed({String? genre}) async =>
+      Feed.fromJson(await _get(genre == null ? '/api/v1/suggestions' : '/api/v1/suggestions?genre=${Uri.encodeQueryComponent(genre)}'));
+
+  /// [kind] is "more", "hide", or null to take either back.
+  Future<void> trainFeed(String bookId, String? kind) async {
+    await _write('POST', '/api/v1/suggestions/feedback', {'bookId': bookId, 'kind': kind});
+  }
+
+  Future<void> showHidden() async {
+    await _write('POST', '/api/v1/suggestions/feedback', {'clearHidden': true});
+  }
+
+  /// "Similar books" for a book page; the first look-up for a book can take a few seconds.
+  Future<List<Book>> similar(String id) async {
+    final data = await _send(() => http.get(Uri.parse('$baseUrl/api/v1/books/$id/similar'), headers: _headers).timeout(const Duration(seconds: 45)));
+    return [for (final b in _json(data)['books'] as List? ?? []) Book.fromJson(b as Map<String, dynamic>)];
   }
 
   Future<BookDetail> book(String id) async => BookDetail.fromJson(await _get('/api/v1/books/$id'));

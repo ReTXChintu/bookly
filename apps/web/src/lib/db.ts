@@ -48,6 +48,29 @@ CREATE TABLE IF NOT EXISTS suggestions (
   built_at  TEXT NOT NULL
 );
 
+-- "Not interested" (hide) and "More like this" (more) on suggested books.
+CREATE TABLE IF NOT EXISTS feed_feedback (
+  book_id    TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,
+  author     TEXT,
+  created_at TEXT NOT NULL
+);
+
+-- Books like a given book (subjects, author, ranked matches), for the feed and "Similar books".
+CREATE TABLE IF NOT EXISTS similar (
+  book_id    TEXT PRIMARY KEY,
+  body       TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
+);
+
+-- Other worked-out feeds, such as one genre's row.
+CREATE TABLE IF NOT EXISTS feed_cache (
+  key       TEXT PRIMARY KEY,
+  body      TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  built_at  TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS opinions (
   book_id    TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
   body       TEXT NOT NULL,

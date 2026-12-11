@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,6 +23,9 @@ class _BookScreenState extends State<BookScreen> {
   bool _wholeDescription = false;
   bool _wholeReception = false;
   bool _allReviews = false;
+
+  /// "Similar books", loaded after the rest of the page; null while loading, empty when none.
+  List<Book>? _similar;
   final _notes = TextEditingController();
   double? _draggedProgress;
 
@@ -55,8 +60,18 @@ class _BookScreenState extends State<BookScreen> {
     });
   }
 
+  Future<void> _loadSimilar() async {
+    try {
+      final books = await _api.similar(widget.bookId);
+      if (mounted) setState(() => _similar = books);
+    } catch (_) {
+      if (mounted) setState(() => _similar = const []);
+    }
+  }
+
   Future<void> _load() async {
     setState(() => _loadError = null);
+    if (_similar == null) unawaited(_loadSimilar());
     try {
       final downloads = AppScope.of(context).downloads;
       final detail = await _api.book(widget.bookId);
@@ -241,6 +256,55 @@ class _BookScreenState extends State<BookScreen> {
         if (detail.opinions != null && detail.opinions!.reviews.isNotEmpty) _reviews(detail.opinions!),
         _shelf(detail),
         _audio(detail),
+        if (_similar == null || _similar!.isNotEmpty) _similarBooks(),
+      ],
+    );
+  }
+
+  /// Books sharing this one's narrowest subjects or its author, not already on the shelves.
+  Widget _similarBooks() {
+    final c = Bk.of(context);
+    final books = _similar;
+    final line = MediaQuery.textScalerOf(context).scale(13) * 1.3;
+    return _Section(
+      title: 'Similar books',
+      children: [
+        if (books == null)
+          Text('Finding books like this one…', style: sans(14, color: c.muted))
+        else
+          SizedBox(
+            height: 144 + 6 + line + 2 + line + 4,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: books.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) {
+                final book = books[i];
+                return Semantics(
+                  button: true,
+                  label: '${book.title}, ${book.authorLine}',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookScreen(bookId: book.id))),
+                    child: SizedBox(
+                      width: 96,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Cover(book, width: 96),
+                          const SizedBox(height: 6),
+                          Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w600, color: c.text, height: 1.3)),
+                          const SizedBox(height: 2),
+                          Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, color: c.muted, height: 1.3)),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }

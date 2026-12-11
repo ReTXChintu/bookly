@@ -46,3 +46,6 @@ services/tts/samples/
 
 # The route that serves the Android app is a folder named like a file; it is code, not a build.
 !apps/web/src/app/Bookly.apk/
+
+# Working copies made for parallel agents
+.claude/worktrees/

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { shelfAction } from "@/app/actions";
 import { AudioPanel } from "@/components/AudioPanel";
@@ -7,6 +8,7 @@ import { DigestPanel } from "@/components/DigestPanel";
 import { Icon } from "@/components/Icon";
 import { SubmitButton } from "@/components/SubmitButton";
 import { OpinionsPanel } from "@/components/OpinionsPanel";
+import { SimilarBooks, SimilarBooksLoading } from "@/components/SimilarBooks";
 import { SHELF_NAMES, SOURCE_NAMES, ago, plural, ratingsOf, stars } from "@/components/format";
 import { audioStatus } from "@/lib/audio";
 import { getShelfEntry, loadBook } from "@/lib/books";
@@ -45,6 +47,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   if (shelf?.owned) facts.push(["Play Books", "In your library"]);
 
   return (
+    <div className="flex flex-col gap-10">
     <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
       {/* The cover and the plain facts */}
       <div className="flex min-w-0 gap-5 max-lg:w-full lg:flex-[0_0_248px] lg:flex-col">
@@ -232,6 +235,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
           )}
         </section>
       </aside>
+    </div>
+      <Suspense fallback={<SimilarBooksLoading />}>
+        <SimilarBooks book={book} />
+      </Suspense>
     </div>
   );
 }

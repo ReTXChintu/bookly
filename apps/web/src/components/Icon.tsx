@@ -57,6 +57,7 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   /** The Play Books mark. */
   pb: <path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none" />,
   signout: <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" />,

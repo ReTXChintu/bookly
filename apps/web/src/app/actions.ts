@@ -1,5 +1,6 @@
 "use server";
 
+import { clearHidden, setFeedback } from "@/lib/suggestions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkPassword, endSession, hasPassword, requireUser, setPassword, startSession } from "@/lib/auth";
@@ -146,4 +147,19 @@ export async function disconnectPlayAction(): Promise<void> {
   await requireUser();
   disconnectPlay();
   redirect("/admin");
+}
+
+// --- training the feed ------------------------------------------------------------
+
+/** "Not interested", "More like this", or taking either back; also "show every hidden book again". */
+export async function feedbackAction(form: FormData): Promise<void> {
+  await requireUser();
+  const intent = text(form, "intent");
+  if (intent === "clear-hidden") {
+    clearHidden();
+  } else {
+    const bookId = text(form, "bookId");
+    if (bookId) await setFeedback(bookId, intent === "hide" || intent === "more" ? intent : undefined);
+  }
+  revalidatePath("/");
 }

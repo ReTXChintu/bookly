@@ -1,5 +1,5 @@
 import { SuggestionsFeed } from "@/components/SuggestionsFeed";
-import { getSuggestions } from "@/lib/suggestions";
+import { feedbackFor, genreSuggestions, GENRES, getSuggestions, hiddenCount, isGenre } from "@/lib/suggestions";
 import Link from "next/link";
 import { syncPlayAction } from "@/app/actions";
 import { AudioMark, BookCard, BookGrid, Cover, PlayBooksMark } from "@/components/BookCard";
@@ -62,10 +62,21 @@ function ReadingCard({ book, tracks }: { book: ShelfBook; tracks: Track[] }) {
   );
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/">) {
   const books = listShelf();
   // Worked out once a day (or when the shelves change) and kept; only the very first visit waits for it.
-  const suggestions = await getSuggestions();
+  const asked = (await searchParams).genre;
+  const genre = isGenre(asked) ? asked : undefined;
+  const suggestions = genre ? await genreSuggestions(genre) : await getSuggestions();
+  const feed = (
+    <SuggestionsFeed
+      suggestions={suggestions}
+      genres={GENRES}
+      genre={genre}
+      hidden={hiddenCount()}
+      feedback={feedbackFor(suggestions.groups.flatMap((group) => group.books.map((book) => book.id)))}
+    />
+  );
   const connected = playConnected();
 
   if (books.length === 0) {
@@ -86,7 +97,7 @@ export default async function HomePage() {
           Find a book
         </Link>
       </div>
-      <SuggestionsFeed suggestions={suggestions} />
+      {feed}
       </div>
     );
   }
@@ -144,7 +155,7 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      <SuggestionsFeed suggestions={suggestions} />
+      {feed}
 
       {SHELVES.map(({ status, title }) => {
         const shelf = books.filter((book) => book.shelf.status === status);

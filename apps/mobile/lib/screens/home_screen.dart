@@ -18,8 +18,12 @@ class ShelfStore extends ChangeNotifier {
   Object? error;
   bool _disposed = false;
 
-  /// The home feed: books suggested from what is on the shelves. Empty until loaded, or offline.
-  List<SuggestionGroup> suggestions = const [];
+  /// The home feed: books suggested from what is on the shelves. Null until loaded, or offline.
+  Feed? feed;
+
+  /// The genre the feed is narrowed to, or null for "For you".
+  String? genre;
+  bool feedLoading = false;
 
   Future<void> load() async {
     final api = session.api;
@@ -33,13 +37,61 @@ class ShelfStore extends ChangeNotifier {
     }
     if (!_disposed) notifyListeners();
     if (error != null) return;
+    // After the shelves, so they never wait for it: the server may be working the feed out.
+    await loadFeed();
+  }
+
+  Future<void> loadFeed() async {
+    final api = session.api;
+    if (api == null) return;
+    feedLoading = true;
+    if (!_disposed) notifyListeners();
     try {
-      // After the shelves, so they never wait for it: the server may be working the feed out.
-      suggestions = await api.suggestions();
-      if (!_disposed) notifyListeners();
+      feed = await api.feed(genre: genre);
     } catch (_) {
       // The shelves still show; the feed comes back with the next refresh.
     }
+    feedLoading = false;
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> pickGenre(String? id) async {
+    if (id == genre) return;
+    genre = id;
+    await loadFeed();
+  }
+
+  /// "More like this" / "Not interested" (or taking it back), shown at once and sent to the server.
+  /// The rows themselves change the next time the feed is loaded, once the server has reworked it.
+  Future<void> train(String bookId, String? kind) async {
+    final current = feed;
+    if (current != null) {
+      if (kind == null) {
+        current.feedback.remove(bookId);
+      } else {
+        current.feedback[bookId] = kind;
+      }
+      if (kind == 'hide') {
+        for (final group in current.groups) {
+          group.books.removeWhere((b) => b.id == bookId);
+        }
+        current.groups.removeWhere((g) => g.books.isEmpty);
+        current.hidden += 1;
+      }
+      if (!_disposed) notifyListeners();
+    }
+    try {
+      await session.api?.trainFeed(bookId, kind);
+    } catch (_) {
+      await loadFeed(); // put back what the server really has
+    }
+  }
+
+  Future<void> showHidden() async {
+    try {
+      await session.api?.showHidden();
+    } catch (_) {}
+    await loadFeed();
   }
 
   /// Which shelf a book is on (want | reading | read | library), or null.
@@ -406,12 +458,33 @@ class _ShelvesTabState extends State<ShelvesTab> {
     );
   }
 
-  /// "Suggested for you": one sideways row of covers per reason.
+  /// "Suggested for you": genre chips, then one sideways row of covers per reason, each with
+  /// "More like this" and "Not interested" under it.
   List<Widget> _feed() {
-    final groups = widget.shelf.suggestions;
-    if (groups.isEmpty) return const [];
+    final store = widget.shelf;
+    final feed = store.feed;
+    if (feed == null) return const [];
     final c = Bk.of(context);
     final line = MediaQuery.textScalerOf(context).scale(13) * 1.3;
+    Widget chip(String label, String? id) {
+      final on = store.genre == id;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: on,
+          showCheckmark: false,
+          onSelected: (_) => store.pickGenre(id),
+          labelStyle: sans(14, weight: FontWeight.w600, color: on ? c.onAccent : c.text),
+          selectedColor: c.accent,
+          backgroundColor: Colors.transparent,
+          side: BorderSide(color: on ? c.accent : c.border),
+          shape: const StadiumBorder(),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      );
+    }
+
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -421,10 +494,26 @@ class _ShelvesTabState extends State<ShelvesTab> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-        child: Text('Picked from what is on your shelves.', style: sans(13, color: c.muted, height: 1.4)),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Text('Picked from what is on your shelves. + for more like a book, × if it is not for you.', style: sans(13, color: c.muted, height: 1.4)),
       ),
-      for (final group in groups)
+      SizedBox(
+        height: 52,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [chip('For you', null), for (final g in feed.genres) chip(g.label, g.id)],
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (store.feedLoading && feed.groups.isEmpty)
+        const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+      else if (feed.groups.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
+          child: Text('Nothing to suggest here yet. Try another genre, or put a few books on your shelves.', style: sans(14, color: c.muted)),
+        ),
+      for (final group in feed.groups)
         Padding(
           padding: const EdgeInsets.only(bottom: 26),
           child: Column(
@@ -441,17 +530,46 @@ class _ShelvesTabState extends State<ShelvesTab> {
                 ),
               const SizedBox(height: 12),
               SizedBox(
-                height: 144 + 6 + line + 2 + line + 6 + line + 2,
+                height: 144 + 6 + line + 2 + line + 6 + line + 2 + 44,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: group.books.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, i) => _FeedCover(group.books[i], onTap: () => openBook(context, group.books[i].id, widget.shelf)),
+                  itemBuilder: (context, i) {
+                    final book = group.books[i];
+                    return _FeedCover(
+                      book,
+                      more: feed.feedback[book.id] == 'more',
+                      onTap: () => openBook(context, book.id, store),
+                      onMore: () => store.train(book.id, feed.feedback[book.id] == 'more' ? null : 'more'),
+                      onHide: () {
+                        store.train(book.id, 'hide');
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(
+                            content: Text('${book.title} hidden from your suggestions'),
+                            action: SnackBarAction(label: 'Undo', onPressed: () => store.train(book.id, null).then((_) => store.loadFeed())),
+                          ));
+                      },
+                    );
+                  },
                 ),
               ),
             ],
           ),
+        ),
+      if (feed.hidden > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
+          child: Row(children: [
+            Expanded(child: Text('${feed.hidden == 1 ? '1 book is' : '${feed.hidden} books are'} hidden from your suggestions.', style: sans(13, color: c.muted))),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: c.accent, minimumSize: const Size(44, 44), textStyle: sans(14, weight: FontWeight.w600)),
+              onPressed: store.showHidden,
+              child: const Text('Show them again'),
+            ),
+          ]),
         ),
     ];
   }
@@ -700,37 +818,71 @@ class _ShelfCover extends StatelessWidget {
   }
 }
 
-/// A suggested book in the feed: cover, title, author and rating.
+/// A suggested book in the feed: cover, title, author and rating, with "More like this" and
+/// "Not interested" under it.
 class _FeedCover extends StatelessWidget {
-  const _FeedCover(this.book, {required this.onTap});
+  const _FeedCover(this.book, {required this.onTap, required this.onMore, required this.onHide, this.more = false});
   final Book book;
   final VoidCallback onTap;
+  final VoidCallback onMore;
+  final VoidCallback onHide;
+
+  /// "More like this" is on for this book.
+  final bool more;
 
   @override
   Widget build(BuildContext context) {
     final c = Bk.of(context);
     final rating = book.bestRating;
-    return Semantics(
-      button: true,
-      label: '${book.title}, ${book.authorLine}',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: SizedBox(
-          width: 96,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Cover(book, width: 96),
-              const SizedBox(height: 6),
-              Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w600, color: c.text, height: 1.3)),
-              const SizedBox(height: 2),
-              Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, color: c.muted, height: 1.3)),
-              const SizedBox(height: 6),
-              if (rating != null) StarRating(rating),
-            ],
+    Widget small(String tooltip, IconData icon, VoidCallback onPressed, {bool on = false}) => Expanded(
+      child: SizedBox(
+        height: 36,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 36),
+            backgroundColor: on ? c.accent : null,
+            foregroundColor: on ? c.onAccent : c.muted,
+            side: BorderSide(color: on ? c.accent : c.border),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
+          child: Tooltip(message: tooltip, child: Icon(icon, size: 18, semanticLabel: tooltip)),
         ),
+      ),
+    );
+    return SizedBox(
+      width: 96,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            button: true,
+            label: '${book.title}, ${book.authorLine}',
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Cover(book, width: 96),
+                  const SizedBox(height: 6),
+                  Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w600, color: c.text, height: 1.3)),
+                  const SizedBox(height: 2),
+                  Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, color: c.muted, height: 1.3)),
+                  const SizedBox(height: 6),
+                  if (rating != null) StarRating(rating),
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
+          Row(children: [
+            small(more ? 'More like this: on' : 'More like this', Icons.add, onMore, on: more),
+            const SizedBox(width: 6),
+            small('Not interested', Icons.close, onHide),
+          ]),
+        ],
       ),
     );
   }
