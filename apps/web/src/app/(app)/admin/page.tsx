@@ -330,6 +330,30 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             stored={Boolean(getSetting("anthropic_api_key"))}
             placeholder="sk-ant-…"
           />
+          <KeyField
+            name="hardcover_token"
+            label="Hardcover API token"
+            hint="Adds Hardcover’s rating and reader reviews. On hardcover.app, Settings, Hardcover API, New API key, with read:catalog, read:library:public and read:users."
+            stored={Boolean(getSetting("hardcover_token"))}
+          />
+          <KeyField
+            name="nyt_api_key"
+            label="New York Times API key"
+            hint="Adds the Times’s reviews and best-seller weeks. A free Books API key from developer.nytimes.com; the Times has closed sign-ups and plans to switch keys off on 4 Jan 2027."
+            stored={Boolean(getSetting("nyt_api_key"))}
+          />
+          <KeyField
+            name="reddit_client_id"
+            label="Reddit app client ID"
+            hint="Adds Reddit threads about the book. Make a “script” app at reddit.com/prefs/apps; Reddit now reviews new API requests first."
+            stored={Boolean(getSetting("reddit_client_id"))}
+          />
+          <KeyField
+            name="reddit_client_secret"
+            label="Reddit app secret"
+            hint="The secret shown under the same Reddit app. Both are needed."
+            stored={Boolean(getSetting("reddit_client_secret"))}
+          />
         </section>
 
         {/* Change password */}

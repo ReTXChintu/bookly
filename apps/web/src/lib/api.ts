@@ -2,7 +2,7 @@ import { isSignedIn } from "./auth";
 import { audioStatus, listTracks, startPoint } from "./audio";
 import { getShelfEntry } from "./books";
 import { claudeConfigured, getDigest } from "./digest";
-import { cachedOpinions } from "./opinions";
+import { cachedOpinions, withoutKeys } from "./opinions";
 import type { Book } from "./types";
 
 /** For the mobile app's routes: a 401 response when the token is missing or wrong, otherwise nothing. */
@@ -18,7 +18,7 @@ export function bookDetail(book: Book) {
     digest: getDigest(book.id) ?? null,
     digestAvailable: claudeConfigured(),
     // Ratings, reader reviews and critics' reception; null until they have been fetched once (see loadOpinions).
-    opinions: cachedOpinions(book.id) ?? null,
+    opinions: withoutKeys(cachedOpinions(book.id)) ?? null,
     audio: {
       status: audioStatus(book.id),
       tracks: listTracks(book.id).map(({ index, title, seconds, hasText, version }) => ({ index, title, seconds, hasText, version })),

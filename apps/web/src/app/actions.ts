@@ -121,7 +121,9 @@ export async function digestAction(bookId: string): Promise<{ error?: string }> 
 /** Saves the fields that were filled in; an empty secret field keeps the stored value. */
 export async function saveSettingsAction(form: FormData): Promise<void> {
   await requireUser();
-  for (const key of ["google_client_id", "google_client_secret", "google_api_key", "anthropic_api_key", "tts_host"]) {
+  // A book's opinions record which review keys they were gathered with, so a changed key refetches them on the next visit.
+  const keys = ["google_client_id", "google_client_secret", "google_api_key", "anthropic_api_key", "tts_host", "nyt_api_key", "hardcover_token", "reddit_client_id", "reddit_client_secret"];
+  for (const key of keys) {
     if (!form.has(key)) continue;
     const value = text(form, key).trim();
     if (value) setSetting(key, value);
