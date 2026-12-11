@@ -142,3 +142,123 @@ export async function getWorkReaders(workId: string): Promise<OpenLibraryReaders
     read: shelves?.counts?.already_read ?? 0,
   };
 }
+
+/** Several works at once, by work id, in one request. Works Open Library has merged away are left out. */
+export async function getWorks(workIds: string[]): Promise<Book[]> {
+  if (workIds.length === 0) return [];
+  const qs = new URLSearchParams({
+    q: `key:(${workIds.map((id) => `/works/${id}`).join(" OR ")})`,
+    fields: FIELDS,
+    lang: "en",
+    limit: String(workIds.length),
+  });
+  const res = await fetch(`${BASE}/search.json?${qs}`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  if (!res.ok) throw new Error(`Open Library search failed (${res.status})`);
+  return (((await res.json()) as { docs?: SearchDoc[] }).docs ?? []).map(bookFromDoc);
+}
+
+/** The closest few matches for a title by an author, with a time limit. */
+export async function findWorks(title: string, author: string | undefined): Promise<Book[]> {
+  const params: Record<string, string> = { title, fields: FIELDS, lang: "en", limit: "5" };
+  if (author) params.author = author;
+  const res = await fetch(`${BASE}/search.json?${new URLSearchParams(params)}`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`Open Library search failed (${res.status})`);
+  const docs = ((await res.json()) as { docs?: SearchDoc[] }).docs ?? [];
+  return docs.map(bookFromDoc);
+}
+
+export type AuthorWork = Book & { readers: number };
+
+/** An author's works with English editions, the ones most readers have shelved first. */
+export async function getAuthorWorks(authorKey: string, limit: number): Promise<AuthorWork[]> {
+  const qs = new URLSearchParams({
+    q: `author_key:${authorKey} language:eng`,
+    sort: "readinglog",
+    fields: `${FIELDS},readinglog_count,author_key`,
+    lang: "en",
+    limit: String(limit),
+  });
+  const res = await fetch(`${BASE}/search.json?${qs}`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  if (!res.ok) throw new Error(`Open Library search failed (${res.status})`);
+  const docs = ((await res.json()) as { docs?: (SearchDoc & { readinglog_count?: number; author_key?: string[] })[] }).docs ?? [];
+  // Only works the author wrote themself, first or second named: not anthologies with a hundred contributors.
+  return docs
+    .filter((doc) => (doc.author_key ?? []).slice(0, 2).includes(authorKey) && (doc.author_key ?? []).length <= 4)
+    .map((doc) => ({ ...bookFromDoc(doc), readers: doc.readinglog_count ?? 0 }));
+}
+
+export type OpenLibraryAuthor = {
+  key: string;
+  name: string;
+  bio?: string;
+  birth?: string;
+  death?: string;
+  photoUrl?: string;
+  wikidata?: string;
+  wikipedia?: string;
+};
+
+/** An author's own record: name, dates, photo and biography. */
+export async function getAuthor(key: string): Promise<OpenLibraryAuthor | undefined> {
+  const res = await fetch(`${BASE}/authors/${key}.json`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`Open Library author lookup failed (${res.status})`);
+  const data = (await res.json()) as {
+    name?: string;
+    bio?: string | { value?: string };
+    birth_date?: string;
+    death_date?: string;
+    photos?: number[];
+    wikipedia?: string;
+    remote_ids?: { wikidata?: string };
+    links?: { url?: string }[];
+    type?: { key?: string };
+    location?: string;
+  };
+  // A merged author is left behind as a redirect to the one that was kept.
+  if (data.type?.key === "/type/redirect" && data.location) return getAuthor(data.location.replace("/authors/", ""));
+  const bio = typeof data.bio === "string" ? data.bio : data.bio?.value;
+  const photo = data.photos?.find((id) => id > 0);
+  return {
+    key,
+    name: data.name ?? "Unknown author",
+    bio: bio?.trim() || undefined,
+    birth: data.birth_date,
+    death: data.death_date,
+    photoUrl: photo ? `https://covers.openlibrary.org/a/id/${photo}-M.jpg` : undefined,
+    wikidata: data.remote_ids?.wikidata,
+    wikipedia: data.wikipedia ?? data.links?.find((link) => link.url?.includes("wikipedia.org"))?.url,
+  };
+}
+
+/** Authors with this name, the one with the most works first. */
+export async function searchAuthors(name: string): Promise<{ key: string; name: string; alternateNames: string[]; workCount: number }[]> {
+  const qs = new URLSearchParams({ q: name, limit: "10" });
+  const res = await fetch(`${BASE}/search/authors.json?${qs}`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`Open Library author search failed (${res.status})`);
+  const docs = ((await res.json()) as { docs?: { key: string; name?: string; alternate_names?: string[]; work_count?: number }[] }).docs ?? [];
+  return docs
+    .map((doc) => ({ key: doc.key.replace("/authors/", ""), name: doc.name ?? "", alternateNames: doc.alternate_names ?? [], workCount: doc.work_count ?? 0 }))
+    .sort((a, b) => b.workCount - a.workCount);
+}
+
+/** How a work's editions name its series ("The Expanse, Book 1", "Dune (1)"), with how many editions say each. */
+export async function getEditionSeries(workId: string): Promise<Map<string, number>> {
+  const res = await fetch(`${BASE}/works/${workId}/editions.json?limit=100`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const counts = new Map<string, number>();
+  if (!res.ok) return counts;
+  for (const edition of ((await res.json()) as { entries?: { series?: string[]; languages?: { key?: string }[] }[] }).entries ?? []) {
+    // English editions only: "Duna #1" and "Kroniki Diuny" are the same series under other names.
+    if (edition.languages?.length && !edition.languages.some((language) => language.key === "/languages/eng")) continue;
+    for (const name of edition.series ?? []) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** English-language works Open Library files under a series name. */
+export async function searchSeries(name: string, limit = 40): Promise<Book[]> {
+  const qs = new URLSearchParams({ q: `series:"${name.replace(/"/g, "")}" language:eng`, fields: FIELDS, lang: "en", limit: String(limit) });
+  const res = await fetch(`${BASE}/search.json?${qs}`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  if (!res.ok) throw new Error(`Open Library search failed (${res.status})`);
+  return (((await res.json()) as { docs?: SearchDoc[] }).docs ?? []).map(bookFromDoc);
+}

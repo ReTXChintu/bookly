@@ -8,6 +8,7 @@ import { DigestPanel } from "@/components/DigestPanel";
 import { Icon } from "@/components/Icon";
 import { SubmitButton } from "@/components/SubmitButton";
 import { OpinionsPanel } from "@/components/OpinionsPanel";
+import { SeriesLine, SeriesPanel } from "@/components/SeriesPanel";
 import { SimilarBooks, SimilarBooksLoading } from "@/components/SimilarBooks";
 import { SHELF_NAMES, SOURCE_NAMES, ago, plural, ratingsOf, stars } from "@/components/format";
 import { audioStatus } from "@/lib/audio";
@@ -73,8 +74,26 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
           </Link>
           <h1 className="font-reading text-[32px] leading-[1.08] font-medium text-balance md:text-[46px]">{book.title}</h1>
           {book.subtitle ? <p className="font-reading text-xl leading-snug text-body">{book.subtitle}</p> : null}
+          {/* "Book 2 of 9 in The Expanse": the series is looked up on the first visit, so it streams in. */}
+          <Suspense fallback={null}>
+            <SeriesLine book={book} />
+          </Suspense>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-            <span className="text-[19px]">{book.authors.join(", ") || "Unknown author"}</span>
+            <span className="text-[19px]">
+              {book.authors.length
+                ? book.authors.map((author, i) => (
+                    <span key={author}>
+                      {i > 0 ? ", " : ""}
+                      <Link
+                        href={`/author/${encodeURIComponent(author)}?book=${encodeURIComponent(book.id)}`}
+                        className="underline decoration-border underline-offset-4 hover:decoration-current"
+                      >
+                        {author}
+                      </Link>
+                    </span>
+                  ))
+                : "Unknown author"}
+            </span>
             {best ? (
               <span className="flex items-baseline gap-1.5">
                 <span className="font-reading text-[26px] text-accent tabular-nums">{stars(best.average)}</span>
@@ -90,6 +109,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         {book.description ? (
           <div className="max-w-[68ch] font-reading text-[17px] leading-[1.6] whitespace-pre-line text-body">{book.description}</div>
         ) : null}
+
+        <Suspense fallback={null}>
+          <SeriesPanel book={book} />
+        </Suspense>
 
         <section className="flex flex-col gap-3">
           <h2 className="title-section">Ratings by source</h2>
