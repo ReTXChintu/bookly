@@ -3,6 +3,7 @@ import { audioStatus, listTracks, startPoint } from "./audio";
 import { getShelfEntry } from "./books";
 import { claudeConfigured, getDigest } from "./digest";
 import { cachedOpinions } from "./opinions";
+import { cachedSeriesView } from "./series";
 import type { Book } from "./types";
 
 /** For the mobile app's routes: a 401 response when the token is missing or wrong, otherwise nothing. */
@@ -24,5 +25,7 @@ export function bookDetail(book: Book) {
       tracks: listTracks(book.id).map(({ index, title, seconds, hasText, version }) => ({ index, title, seconds, hasText, version })),
       start: startPoint(book.id) ?? null,
     },
+    // The series the book is in, its books in reading order with the owner's shelves; null when it is in none or not looked up yet.
+    series: cachedSeriesView(book),
   };
 }
