@@ -64,7 +64,7 @@ const PER_GROUP = 12;
 const AUTHOR_HIDE_LIMIT = 2;
 // Open Library subjects are a mix of real topics and catalogue noise.
 const NOISE = /translation|language|edition|bestseller|large type|reading material|accessible book|protected daisy|in library|comic|graphic novel|general|literary|^fiction|fiction$|literature|juvenile|award|open library|staff pick|long now|novela|reading level|\d/i;
-const NOT_A_BOOK = /\b(summary|study guide|workbook|analysis|sparknotes|cliffsnotes|teacher'?s guide|colou?ring book|journal|box(ed)? set|collection|companion|notebook)\b/i;
+const NOT_A_BOOK = /\b(summary|study guide|workbook|analysis|sparknotes|cliffsnotes|teacher'?s guide|colou?ring book|journal|box(ed)? ?set|collection|companion|notebook|omnibus|books \d+ ?[-–] ?\d+)\b/i;
 // Editions in other languages slip through Open Library's English filter now and then.
 const NOT_ENGLISH = /\((french|spanish|german|italian|portuguese|dutch|russian|polish) edition\)|[^\u0000-\u024F\u1E00-\u1EFF\u2000-\u206F\u2190-\u21FF]/i;
 
@@ -108,6 +108,24 @@ export function feedbackFor(bookIds: string[]): Record<string, FeedbackKind> {
   return Object.fromEntries(feedbackRows().filter((row) => wanted.has(row.book_id)).map((row) => [row.book_id, row.kind]));
 }
 
+/**
+ * Every known book of the series the reader has on their shelves. Suggesting book 5 to someone
+ * reading book 2 gives the story away; the "Next in your series" row covers what comes next.
+ * Uses the series cache (lib/series.ts); empty until series have been looked up.
+ */
+function booksInSeriesOf(shelf: ShelfBook[]): Set<string> {
+  if (shelf.length === 0) return new Set();
+  try {
+    const marks = shelf.map(() => "?").join(",");
+    const rows = db()
+      .prepare(`SELECT b.book_id FROM series_books b WHERE b.series_id IN (SELECT series_id FROM series_books WHERE book_id IN (${marks}))`)
+      .all(...shelf.map((book) => book.id)) as { book_id: string }[];
+    return new Set(rows.map((row) => row.book_id));
+  } catch {
+    return new Set(); // the series tables are made on first use of lib/series.ts
+  }
+}
+
 /** The test every suggested book must pass: not shelved, not hidden, not a study guide, has a cover. */
 function filterFor(shelf: ShelfBook[], rows: FeedbackRow[]) {
   const shelved = new Set(shelf.map((book) => book.id));
@@ -116,8 +134,10 @@ function filterFor(shelf: ShelfBook[], rows: FeedbackRow[]) {
   const perAuthor = new Map<string, number>();
   for (const row of rows) if (row.kind === "hide" && row.author) perAuthor.set(row.author, (perAuthor.get(row.author) ?? 0) + 1);
   const blockedAuthors = new Set([...perAuthor].filter(([, n]) => n >= AUTHOR_HIDE_LIMIT).map(([author]) => author));
+  const inStartedSeries = booksInSeriesOf(shelf);
   return (book: Book) =>
     !shelved.has(book.id) &&
+    !inStartedSeries.has(book.id) &&
     !hidden.has(book.id) &&
     !titles.has(plain(book.title)) &&
     !NOT_A_BOOK.test(book.title) &&
