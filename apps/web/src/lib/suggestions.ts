@@ -1,5 +1,6 @@
 import { listShelf, loadBook, saveBook } from "./books";
 import { db } from "./db";
+import { nextInSeries } from "./series";
 import { plain } from "./sources/apple-books";
 import { findOnOpenLibrary, getTrending, getWorkTaste, mostRead } from "./sources/open-library";
 import type { Book, ShelfBook } from "./types";
@@ -23,6 +24,8 @@ export type SuggestionGroup = {
   reason?: string;
   /** The book these follow from; absent for the popular list and genre rows. */
   becauseOf?: string;
+  /** "series": the next books in series being read. They may be on Want to read, and stay. */
+  kind?: "series";
   books: Book[];
 };
 
@@ -265,9 +268,26 @@ async function build(shelf: ShelfBook[], rows: FeedbackRow[]): Promise<Suggestio
   ).filter((seed) => seed !== undefined);
   const seeds = [...moreSeeds, ...shelfSeeds];
 
-  const found = await Promise.all(seeds.map((seed) => likeness(seed.book).catch(() => undefined)));
+  const [found, next] = await Promise.all([
+    Promise.all(seeds.map((seed) => likeness(seed.book).catch(() => undefined))),
+    nextInSeries({ lookUp: 3, timeoutMs: 12_000 }).catch(() => []),
+  ]);
   const taken = new Set<string>();
   const groups: SuggestionGroup[] = [];
+
+  // First: the next book in each series being read or finished. It may already be on Want to read;
+  // it still belongs here, as the reminder that it is next.
+  const hidden = new Set(rows.filter((row) => row.kind === "hide").map((row) => row.book_id));
+  const nextBooks = next.filter((entry) => entry.status !== "read" && entry.status !== "reading" && !hidden.has(entry.book.id));
+  if (nextBooks.length) {
+    for (const entry of nextBooks) taken.add(entry.book.id);
+    groups.push({
+      kind: "series",
+      title: "Next in your series",
+      reason: nextBooks.length === 1 ? nextBooks[0].reason : nextBooks.slice(0, 2).map((entry) => entry.reason).join(" "),
+      books: nextBooks.map((entry) => entry.book),
+    });
+  }
   seeds.forEach((seed, i) => {
     const like = found[i];
     if (!like) return;
@@ -308,9 +328,13 @@ function rebuild(shelf: ShelfBook[], rows: FeedbackRow[], kept: Suggestions | un
 /** Hidden books leave at once, without waiting for the feed to be worked out again. */
 function withoutHidden(suggestions: Suggestions, shelf: ShelfBook[], rows: FeedbackRow[]): Suggestions {
   const usable = filterFor(shelf, rows);
+  const hidden = new Set(rows.filter((row) => row.kind === "hide").map((row) => row.book_id));
+  const started = new Set(shelf.filter((book) => book.shelf.status === "read" || book.shelf.status === "reading").map((book) => book.id));
+  // The series row keeps books on Want to read; it only loses hidden ones and ones since started.
+  const keep = (group: SuggestionGroup) => (book: Book) => (group.kind === "series" ? !hidden.has(book.id) && !started.has(book.id) : usable(book));
   return {
     ...suggestions,
-    groups: suggestions.groups.map((group) => ({ ...group, books: group.books.filter(usable) })).filter((group) => group.books.length > 0),
+    groups: suggestions.groups.map((group) => ({ ...group, books: group.books.filter(keep(group)) })).filter((group) => group.books.length > 0),
   };
 }
 
