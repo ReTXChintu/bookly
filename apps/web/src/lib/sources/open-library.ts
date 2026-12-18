@@ -266,3 +266,22 @@ export async function searchSeries(name: string, limit = 40): Promise<Book[]> {
   if (!res.ok) throw new Error(`Open Library search failed (${res.status})`);
   return (((await res.json()) as { docs?: SearchDoc[] }).docs ?? []).map(bookFromDoc);
 }
+
+/**
+ * One page of the English-language works matching an Open Library query, most shelved by readers
+ * first (pages count from 1). For the endless feed, which goes one page deeper each time it runs low.
+ */
+export async function subjectPage(query: string, page: number, limit: number): Promise<{ books: Book[]; found: number }> {
+  const qs = new URLSearchParams({
+    q: `${query} language:eng`,
+    sort: "readinglog",
+    fields: FIELDS,
+    lang: "en",
+    limit: String(limit),
+    page: String(page),
+  });
+  const res = await fetch(`${BASE}/search.json?${qs}`, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Open Library search failed (${res.status})`);
+  const data = (await res.json()) as { docs?: SearchDoc[]; numFound?: number };
+  return { books: (data.docs ?? []).map(bookFromDoc), found: data.numFound ?? 0 };
+}
