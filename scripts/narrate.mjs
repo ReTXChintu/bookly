@@ -187,8 +187,8 @@ async function narrate(job) {
 
 async function waiting() {
   return serverDb(
-    `return db.prepare("SELECT j.book_id, j.model, j.state, b.title FROM audio_jobs j LEFT JOIN books b ON b.id = j.book_id
-                        WHERE j.state IN ('queued', 'running') ORDER BY j.created_at").all();`,
+    `return db.prepare("SELECT j.book_id, j.model, j.state, b.title FROM audio_jobs j LEFT JOIN books b ON b.id = j.book_id " +
+                       "WHERE j.state IN ('queued', 'running') ORDER BY j.created_at").all();`,
   );
 }
 
