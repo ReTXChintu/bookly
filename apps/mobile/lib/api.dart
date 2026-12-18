@@ -21,7 +21,41 @@ class Rating {
   final int count;
 }
 
-const ratingSourceNames = {'google': 'Google Books', 'openlibrary': 'Open Library'};
+const ratingSourceNames = {'apple': 'Apple Books', 'google': 'Google Books', 'openlibrary': 'Open Library', 'hardcover': 'Hardcover'};
+
+/// A book's highest rating among the sources Bookly has for it, and where it comes from:
+/// "4.5 · Apple Books". [few] when fewer than ten people rated it.
+class BestRating {
+  BestRating({required this.average, required this.count, required this.source, required this.name, bool? few}) : few = few ?? count < 10;
+
+  BestRating.fromJson(Map<String, dynamic> j)
+    : average = (j['average'] as num).toDouble(),
+      count = (j['count'] as num? ?? 0).toInt(),
+      source = j['source'] as String? ?? '',
+      name = j['name'] as String? ?? ratingSourceNames[j['source']] ?? 'the web',
+      few = j['few'] as bool? ?? ((j['count'] as num? ?? 0) < 10);
+
+  /// The highest average among [ratings] (source id -> rating), for servers that do not send `bestRating`.
+  static BestRating? fromRatings(Map<String, Rating> ratings) {
+    MapEntry<String, Rating>? best;
+    for (final entry in ratings.entries) {
+      if (entry.value.count <= 0) continue;
+      if (best == null || entry.value.average > best.value.average) best = entry;
+    }
+    if (best == null) return null;
+    return BestRating(average: best.value.average, count: best.value.count, source: best.key, name: ratingSourceNames[best.key] ?? best.key);
+  }
+
+  final double average;
+  final int count;
+
+  /// apple | google | openlibrary | hardcover
+  final String source;
+
+  /// "Apple Books"
+  final String name;
+  final bool few;
+}
 
 class Book {
   Book.fromJson(Map<String, dynamic> j)
@@ -34,9 +68,11 @@ class Book {
       published = j['published'] as String?,
       pageCount = (j['pageCount'] as num?)?.toInt(),
       categories = (j['categories'] as List? ?? []).cast<String>(),
+      ebookAccess = j['ebookAccess'] as String?,
       ratings = (j['ratings'] as Map<String, dynamic>? ?? {}).map(
         (source, r) => MapEntry(source, Rating((r['average'] as num).toDouble(), (r['count'] as num).toInt())),
-      );
+      ),
+      _best = j['bestRating'] is Map<String, dynamic> ? BestRating.fromJson(j['bestRating'] as Map<String, dynamic>) : null;
 
   final String id;
   final String title;
@@ -47,16 +83,18 @@ class Book {
   final String? published;
   final int? pageCount;
   final List<String> categories;
+
+  /// "public" when Internet Archive offers a free public-domain edition (from search results only).
+  final String? ebookAccess;
   final Map<String, Rating> ratings;
+  final BestRating? _best;
 
   String get authorLine => authors.isEmpty ? 'Unknown author' : authors.join(', ');
   String? get year => published == null || published!.length < 4 ? null : published!.substring(0, 4);
+  bool get freeEdition => ebookAccess == 'public';
 
-  /// The rating with the most votes behind it.
-  Rating? get bestRating {
-    final all = ratings.values.toList()..sort((a, b) => b.count.compareTo(a.count));
-    return all.isEmpty ? null : all.first;
-  }
+  /// The highest rating and its source, as the server worked it out, or from the ratings it sent.
+  BestRating? get best => _best ?? BestRating.fromRatings(ratings);
 }
 
 class ShelfEntry {
@@ -139,14 +177,41 @@ class Sentence {
   final double end;
 }
 
+/// One spoken word: where it sits in its paragraph's text and when it is said.
+class Word {
+  const Word(this.from, this.to, this.start, this.end);
+  final int from;
+  final int to;
+  final double start;
+  final double end;
+}
+
 class ParagraphText {
-  const ParagraphText(this.text, this.heading, this.firstSentence, this.sentenceCount);
+  const ParagraphText(this.text, this.heading, this.firstSentence, this.sentenceCount, this.words);
   final String text;
   final bool heading;
 
   /// Position of this paragraph's first sentence in [TrackText.sentences].
   final int firstSentence;
   final int sentenceCount;
+
+  /// Each word with its timing, in order; empty for tracks narrated before words were timed.
+  final List<Word> words;
+
+  /// The word being said at [seconds] within [from]..[to] of the text, or null between words.
+  Word? wordAt(double seconds, int from, int to) {
+    Word? found;
+    for (final w in words) {
+      if (w.from < from) continue;
+      if (w.from >= to) break;
+      if (w.start <= seconds + 0.03) {
+        found = w;
+      } else {
+        break;
+      }
+    }
+    return found;
+  }
 }
 
 /// A track's text with the moment each sentence is spoken, as the narration job writes it.
@@ -159,7 +224,11 @@ class TrackText {
         final v = s as List;
         sentences.add(Sentence(paragraphs.length, (v[0] as num).toInt(), (v[1] as num).toInt(), (v[2] as num).toDouble(), (v[3] as num).toDouble()));
       }
-      paragraphs.add(ParagraphText(p['text'] as String, p['heading'] as bool? ?? false, first, sentences.length - first));
+      final words = [
+        for (final w in p['words'] as List? ?? [])
+          if (w is List && w.length >= 4) Word((w[0] as num).toInt(), (w[1] as num).toInt(), (w[2] as num).toDouble(), (w[3] as num).toDouble()),
+      ];
+      paragraphs.add(ParagraphText(p['text'] as String, p['heading'] as bool? ?? false, first, sentences.length - first, words));
     }
   }
 
@@ -586,6 +655,54 @@ class SearchResult {
   final List<String> notices;
 }
 
+/// One book of the endless "For you" feed, with why it is there and what the reader said about it.
+class FeedItem {
+  FeedItem({required this.book, required this.reason, this.rating, this.vote});
+
+  FeedItem.fromJson(Map<String, dynamic> j)
+    : book = Book.fromJson(j['book'] as Map<String, dynamic>),
+      reason = j['reason'] as String? ?? '',
+      rating = j['rating'] is Map<String, dynamic> ? BestRating.fromJson(j['rating'] as Map<String, dynamic>) : null,
+      vote = j['vote'] as String?;
+
+  final Book book;
+
+  /// "Because you liked Dune", "Popular in Fantasy".
+  final String reason;
+  final BestRating? rating;
+
+  /// up | down | null
+  String? vote;
+}
+
+/// One page of the feed. [nextCursor] is never empty: the feed does not end.
+class FeedPage {
+  FeedPage(this.items, this.nextCursor, this.divider);
+
+  FeedPage.fromJson(Map<String, dynamic> j)
+    : items = [for (final i in j['items'] as List? ?? []) FeedItem.fromJson(i as Map<String, dynamic>)],
+      nextCursor = j['nextCursor'] as String? ?? '',
+      divider = j['divider'] as String?;
+
+  final List<FeedItem> items;
+  final String nextCursor;
+
+  /// "Beyond Fantasy" or "Worth a second look", when this page starts one.
+  final String? divider;
+}
+
+/// The genres the feed can be narrowed to, and the reader's top liked ones (up to three).
+class FeedGenres {
+  FeedGenres(this.genres, this.liked);
+
+  FeedGenres.fromJson(Map<String, dynamic> j)
+    : genres = [for (final g in j['genres'] as List? ?? []) g as String],
+      liked = [for (final g in j['liked'] as List? ?? []) g as String];
+
+  final List<String> genres;
+  final List<String> liked;
+}
+
 /// Turns what someone typed ("192.168.1.5:3000") into a base URL.
 String normaliseServer(String input) {
   var url = input.trim();
@@ -678,6 +795,37 @@ class Api {
   /// The home feed: books suggested from what is on the shelves.
   Future<Feed> feed({String? genre}) async =>
       Feed.fromJson(await _get(genre == null ? '/api/v1/suggestions' : '/api/v1/suggestions?genre=${Uri.encodeQueryComponent(genre)}'));
+
+  /// One page of the endless feed: [genre] is "for-you" or a genre's name; [cursor] is null for the first page.
+  /// Throws [ApiException] with status 404 on a server older than the feed.
+  Future<FeedPage> feedPage({String genre = 'for-you', String? cursor, int? limit}) async {
+    final query = [
+      'genre=${Uri.encodeQueryComponent(genre)}',
+      if (cursor != null && cursor.isNotEmpty) 'cursor=${Uri.encodeQueryComponent(cursor)}',
+      if (limit != null) 'limit=$limit',
+    ].join('&');
+    return FeedPage.fromJson(await _get('/api/v1/feed?$query'));
+  }
+
+  Future<FeedGenres> feedGenres() async => FeedGenres.fromJson(await _get('/api/v1/feed/genres'));
+
+  /// "up" for more like it, "down" for not for me (hidden), null to take the vote back.
+  Future<void> vote(String bookId, String? vote) async {
+    await _write('POST', '/api/v1/feed/vote', {'bookId': bookId, 'vote': vote});
+  }
+
+  /// The server's newest app version: answers when the server can be reached at all.
+  Future<bool> ping() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/api/app-version')).timeout(const Duration(seconds: 10));
+      return response.statusCode < 500;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A narration voice's sample, served by the website.
+  Uri voiceSampleUri(String voice) => Uri.parse('$baseUrl/voices/$voice.m4a');
 
   /// [kind] is "more", "hide", or null to take either back.
   Future<void> trainFeed(String bookId, String? kind) async {

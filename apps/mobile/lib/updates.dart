@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
-import 'theme.dart';
+import 'widgets.dart';
 
 /// The newest released build, as the server reports it (apps/web/src/app/api/app-version).
 class AppUpdate {
@@ -42,7 +42,7 @@ class AppUpdate {
   }
 }
 
-/// "Bookly 0.2.0 is out": shown at the top of the home screen when the server has a newer build.
+/// "Bookly 0.4.0 is out": a card at the top of Home when the server has a newer build.
 /// Dismissed for this visit only; it comes back next time the app opens until the update is installed.
 class UpdateBanner extends StatefulWidget {
   const UpdateBanner({super.key});
@@ -66,33 +66,34 @@ class _UpdateBannerState extends State<UpdateBanner> {
   @override
   Widget build(BuildContext context) {
     final update = _update;
-    if (update == null || _dismissed) return const SizedBox.shrink();
-    final c = Bk.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-      padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-      decoration: BoxDecoration(
-        color: c.accent.withValues(alpha: 0.12),
-        border: Border.all(color: c.accent.withValues(alpha: 0.35)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text('Bookly ${update.version} is out. You have $appVersion.', style: sans(14, color: c.text, height: 1.35)),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: c.accent, minimumSize: const Size(44, 44), textStyle: sans(14, weight: FontWeight.w600)),
-            onPressed: () => launchUrl(Uri.parse(update.downloadUrl), mode: LaunchMode.externalApplication),
-            child: const Text('Download'),
-          ),
-          IconButton(
-            tooltip: 'Dismiss',
-            icon: Icon(Icons.close, size: 18, color: c.muted),
-            onPressed: () => setState(() => _dismissed = true),
-          ),
-        ],
-      ),
+    return AnimatedSize(
+      duration: motion(context, 380),
+      curve: easeOut,
+      child: update == null || _dismissed
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Rise(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+                  decoration: BoxDecoration(color: Dn.goldSoft, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x59F5B544))),
+                  child: Row(
+                    children: [
+                      const BkIcon(BkIcons.update, size: 20, color: Dn.gold),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text('Bookly ${update.version} is out. You have $appVersion.', style: sans(13, weight: FontWeight.w600, color: Dn.text, height: 1.35)),
+                      ),
+                      PillButton(label: 'Update', height: 40, expand: false, fontSize: 13, onTap: () => installUpdate(update)),
+                      RoundButton(BkIcons.x, label: 'Dismiss', iconSize: 18, onTap: () => setState(() => _dismissed = true)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
+
+/// Hands the new APK to the phone: the browser downloads it and Android offers to install it.
+Future<void> installUpdate(AppUpdate update) => launchUrl(Uri.parse(update.downloadUrl), mode: LaunchMode.externalApplication);

@@ -25,7 +25,8 @@ void main() {
 
   Future<void> loadFonts() async {
     for (final (family, files) in [
-      ('Figtree', ['Regular', 'Medium', 'SemiBold', 'Bold']),
+      ('Fraunces', ['Variable']),
+      ('Manrope', ['Variable']),
       ('Literata', ['Regular', 'Medium', 'SemiBold']),
     ]) {
       final loader = FontLoader(family);
@@ -69,10 +70,14 @@ void main() {
       .map((image) => image.semanticLabel)
       .toList();
 
-  String pageLabel(WidgetTester tester) => tester.widgetList<Text>(find.byType(Text)).map((t) => t.textSpan?.toPlainText() ?? t.data ?? '').firstWhere((t) => t.startsWith('Page '));
+  /// The page the bottom bar shows, from its "6 / 212".
+  int pageShown(WidgetTester tester) {
+    final label = tester.widgetList<Text>(find.byType(Text)).map((t) => t.textSpan?.toPlainText() ?? t.data ?? '').firstWhere((t) => RegExp(r'^\d+ / \d+$').hasMatch(t));
+    return int.parse(label.split(' / ').first);
+  }
 
   testWidgets('reads a volume right to left, turns by tap and slider, saves the page', (tester) async {
-    SharedPreferences.setMockInitialValues({'reader:page': 'Dark'});
+    SharedPreferences.setMockInitialValues({});
     await tester.runAsync(loadFonts);
     final api = (await tester.runAsync(() async => Api(url!, await Api.login(url, password!))))!;
     // Start on page 5, right to left.
@@ -89,28 +94,28 @@ void main() {
       RepaintBoundary(
         key: const ValueKey('screen'),
         child: MaterialApp(
-          theme: buildTheme(Brightness.dark),
+          theme: buildTheme(),
           home: MangaScreen(api: api, book: detail.book, volume: detail.manga!),
         ),
       ),
     );
     await settle(tester, 30);
-    expect(pageLabel(tester), 'Page 5 of ${detail.manga!.pages} · ${(500 / detail.manga!.pages).round()}%');
+    expect(pageShown(tester), 5);
     await shoot(tester, 'phone-reader-rtl');
 
     // Right to left: a tap on the left third goes on, on the right third goes back.
     await tester.tapAt(const Offset(40, 420));
     await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 6 of'));
+    expect(pageShown(tester), 6);
     await tester.tapAt(const Offset(350, 420));
     await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 5 of'));
+    expect(pageShown(tester), 5);
 
     // A swipe to the right goes on in a manga.
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1500);
     await frames(tester);
     await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 6 of'));
+    expect(pageShown(tester), 6);
     await settle(tester);
     await shoot(tester, 'phone-reader-double-page');
 
@@ -144,26 +149,22 @@ void main() {
     // Zoomed in, a sideways drag looks around the page rather than turning it.
     await tester.dragFrom(centre, const Offset(120, 0));
     await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 6 of'));
+    expect(pageShown(tester), 6);
 
     // The slider jumps (it runs right to left too: its far left is the last page).
     final slider = tester.getRect(find.byType(Slider));
     await tester.dragFrom(slider.center, Offset(-slider.width, 0));
     await frames(tester);
-    expect(pageLabel(tester), startsWith('Page ${detail.manga!.pages} of'));
+    expect(pageShown(tester), detail.manga!.pages);
 
-    // Left to right from the settings.
+    // Left to right from the direction pill in the top bar.
     await settle(tester);
-    await tester.tap(find.byTooltip('Reader settings'));
+    await tester.tap(find.text('Right to left'));
     await frames(tester);
-    await shoot(tester, 'phone-reader-settings');
-    await tester.tap(find.text('Left to right'));
-    await frames(tester);
-    await tester.tap(find.byTooltip('Close'));
-    await frames(tester);
+    expect(find.text('Left to right'), findsOneWidget);
     await tester.tapAt(const Offset(40, 420)); // the left now goes back
     await frames(tester);
-    expect(pageLabel(tester), startsWith('Page ${detail.manga!.pages - 1} of'));
+    expect(pageShown(tester), detail.manga!.pages - 1);
     await settle(tester);
     await shoot(tester, 'phone-reader-ltr');
 
