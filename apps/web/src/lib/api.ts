@@ -2,6 +2,7 @@ import { isSignedIn } from "./auth";
 import { audioStatus, listTracks, startPoint } from "./audio";
 import { getShelfEntry } from "./books";
 import { claudeConfigured, getDigest } from "./digest";
+import { mangaSummary } from "./manga";
 import { cachedOpinions, withoutKeys } from "./opinions";
 import { cachedSeriesView } from "./series";
 import type { Book } from "./types";
@@ -27,5 +28,7 @@ export function bookDetail(book: Book) {
     },
     // The series the book is in, its books in reading order with the owner's shelves; null when it is in none or not looked up yet.
     series: cachedSeriesView(book),
+    // The book's manga or comic volume: page count, reading direction, the page the reader is on (from 1); null without one.
+    manga: mangaSummary(book.id),
   };
 }

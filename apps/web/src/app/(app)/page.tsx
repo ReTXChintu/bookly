@@ -2,12 +2,13 @@ import { SuggestionsFeed } from "@/components/SuggestionsFeed";
 import { feedbackFor, genreSuggestions, GENRES, getSuggestions, hiddenCount, isGenre } from "@/lib/suggestions";
 import Link from "next/link";
 import { syncPlayAction } from "@/app/actions";
-import { AudioMark, BookCard, BookGrid, Cover, PlayBooksMark } from "@/components/BookCard";
+import { AudioMark, BookCard, BookGrid, Cover, MangaMark, PlayBooksMark } from "@/components/BookCard";
 import { Icon } from "@/components/Icon";
 import { SubmitButton } from "@/components/SubmitButton";
 import { SOURCE_NAMES, ago, plural, ratingsOf, stars } from "@/components/format";
 import { listTracks, startPoint, type Track } from "@/lib/audio";
 import { listShelf } from "@/lib/books";
+import { booksWithManga, type Direction } from "@/lib/manga";
 import { lastSyncs, playConnected } from "@/lib/play";
 import type { ShelfBook, ShelfStatus } from "@/lib/types";
 
@@ -18,7 +19,7 @@ const SHELVES: { status: ShelfStatus; title: string }[] = [
   { status: "library", title: "Library" },
 ];
 
-function ReadingCard({ book, tracks }: { book: ShelfBook; tracks: Track[] }) {
+function ReadingCard({ book, tracks, manga }: { book: ShelfBook; tracks: Track[]; manga?: Direction }) {
   const rating = ratingsOf(book)[0];
   const percent = Math.round(book.shelf.progress * 100);
   const hasAudio = tracks.length > 0;
@@ -42,6 +43,7 @@ function ReadingCard({ book, tracks }: { book: ShelfBook; tracks: Track[] }) {
             </span>
           ) : null}
           {hasAudio ? <AudioMark /> : null}
+          {manga ? <MangaMark comic={manga === "ltr"} /> : null}
           {book.shelf.owned ? <PlayBooksMark /> : null}
         </div>
         <div className="mt-auto flex flex-col gap-2 pt-3">
@@ -52,6 +54,8 @@ function ReadingCard({ book, tracks }: { book: ShelfBook; tracks: Track[] }) {
             <span className="text-sm text-muted tabular-nums">{chapter ? `${chapter} · ${percent}%` : `${percent}% read`}</span>
             {hasAudio ? (
               <Link href={`/listen/${book.id}`} className="btn btn-primary font-semibold">Listen and read along</Link>
+            ) : manga ? (
+              <Link href={`/read/${book.id}`} className="btn btn-primary font-semibold">Read</Link>
             ) : (
               <Link href={`${href}#my-shelf`} className="btn">Update progress</Link>
             )}
@@ -104,6 +108,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   const tracks = new Map(books.map((book) => [book.id, listTracks(book.id)]));
   const hasAudio = (book: ShelfBook) => (tracks.get(book.id)?.length ?? 0) > 0;
+  const manga = booksWithManga();
   const reading = books.filter((book) => book.shelf.status === "reading");
   const lastSync = connected ? lastSyncs(1)[0] : undefined;
 
@@ -149,7 +154,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <h2 className="eyebrow">Reading now</h2>
           <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))]">
             {reading.map((book) => (
-              <ReadingCard key={book.id} book={book} tracks={tracks.get(book.id) ?? []} />
+              <ReadingCard key={book.id} book={book} tracks={tracks.get(book.id) ?? []} manga={manga.get(book.id)} />
             ))}
           </div>
         </section>
@@ -168,7 +173,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             </h2>
             <BookGrid>
               {shelf.map((book) => (
-                <BookCard key={book.id} book={book} shelf={book.shelf} hasAudio={hasAudio(book)} />
+                <BookCard key={book.id} book={book} shelf={book.shelf} hasAudio={hasAudio(book)} manga={manga.get(book.id)} />
               ))}
             </BookGrid>
           </section>

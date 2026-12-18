@@ -262,6 +262,10 @@ body {
   border-radius: 2px;
   background: linear-gradient(to right, var(--r-accent) var(--seek, 0%), var(--r-panel-2) var(--seek, 0%));
 }
+/* A slider that runs right to left (the manga reader's) fills from the right. */
+.seek[dir="rtl"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, var(--r-accent) var(--seek, 0%), var(--r-panel-2) var(--seek, 0%));
+}
 .seek::-moz-range-track {
   height: 4px;
   border-radius: 2px;
