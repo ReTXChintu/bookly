@@ -117,14 +117,14 @@ const ICONS = {
     <>
       <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
       <path d="M4 3.5v4h4" />
-      <text x="12" y="15" textAnchor="middle" fontSize="7" fontWeight="700" fill="currentColor" stroke="none" fontFamily="var(--font-figtree), sans-serif">15</text>
+      <text x="12" y="15" textAnchor="middle" fontSize="7" fontWeight="700" fill="currentColor" stroke="none" fontFamily="var(--font-manrope), sans-serif">15</text>
     </>
   ),
   forward: (
     <>
       <path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5" />
       <path d="M20 3.5v4h-4" />
-      <text x="12" y="15" textAnchor="middle" fontSize="7" fontWeight="700" fill="currentColor" stroke="none" fontFamily="var(--font-figtree), sans-serif">30</text>
+      <text x="12" y="15" textAnchor="middle" fontSize="7" fontWeight="700" fill="currentColor" stroke="none" fontFamily="var(--font-manrope), sans-serif">30</text>
     </>
   ),
   previous: <path d="M6 5v14M19 5.5v13L8.5 12z" />,
