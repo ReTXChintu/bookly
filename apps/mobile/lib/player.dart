@@ -19,6 +19,8 @@ class BookPlayer extends ChangeNotifier {
     });
     // The player repeats the index with every playback event (a seek, more audio buffered), so only
     // a change of chapter gets through: otherwise "end of this chapter" would stop at the first seek.
+    // Reaching the end of the book is not "playing", though the player still says so.
+    audio.processingStateStream.distinct().listen((_) => notifyListeners());
     audio.currentIndexStream.distinct().listen((_) {
       if (_pickedByHand) {
         // The listener chose this chapter: "end of this chapter" now means the end of this one.
@@ -57,6 +59,16 @@ class BookPlayer extends ChangeNotifier {
   Timer? _sleepTimer;
   bool _stopAtChapterEnd = false;
   bool _pickedByHand = false;
+
+  /// Playing, and not stopped at the end of the book.
+  bool get isPlaying => audio.playing && audio.processingState != ProcessingState.completed;
+
+  /// Play, or pause; at the end of the book, play starts the last chapter again.
+  Future<void> toggle() async {
+    if (isPlaying) return audio.pause();
+    if (audio.processingState == ProcessingState.completed) await audio.seek(Duration.zero);
+    unawaited(audio.play());
+  }
 
   Track? get currentTrack {
     final i = audio.currentIndex;

@@ -150,7 +150,7 @@ class _ThumbUpState extends State<ThumbUp> with SingleTickerProviderStateMixin {
         child: AnimatedContainer(
           duration: motion(context, 250),
           width: widget.width,
-          height: 44,
+          height: 48,
           decoration: BoxDecoration(
             color: on ? Dn.goldSoft : Dn.ink2,
             borderRadius: BorderRadius.circular(14),
@@ -225,8 +225,12 @@ class ThumbDown extends StatelessWidget {
       radius: 14,
       child: Container(
         width: width,
-        height: 44,
-        decoration: BoxDecoration(color: Dn.ink2, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x0FFFFFFF))),
+        height: 48,
+        decoration: BoxDecoration(
+          color: Dn.ink2,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x0FFFFFFF)),
+        ),
         alignment: Alignment.center,
         child: const BkIcon(BkIcons.thumbDown, size: 21, color: Dn.text2),
       ),
@@ -254,7 +258,11 @@ class FeedCard extends StatelessWidget {
         scale: 0.94,
         child: Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+          decoration: BoxDecoration(
+            color: Dn.ink1,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Dn.line),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
@@ -263,10 +271,14 @@ class FeedCard extends StatelessWidget {
                 right: 0,
                 top: 0,
                 child: FractionallySizedBox(
-                  widthFactor: 0.84,
+                  widthFactor: 1.05,
                   child: AspectRatio(
-                    aspectRatio: 0.8,
-                    child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color)),
+                    aspectRatio: 0.72,
+                    child: CoverColor(
+                      url: book.coverUrl,
+                      seed: book.id,
+                      builder: (context, color) => Glow(color: color),
+                    ),
                   ),
                 ),
               ),
@@ -284,9 +296,19 @@ class FeedCard extends StatelessWidget {
                       children: [
                         BookCover.of(book, width: double.infinity, radius: 10, heroTag: tag),
                         const SizedBox(height: 10),
-                        Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(15, color: Dn.text, height: 1.22, tracking: -0.01)),
+                        Text(
+                          book.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: display(15, color: Dn.text, height: 1.22, tracking: -0.01),
+                        ),
                         const SizedBox(height: 2),
-                        Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(12, color: Dn.text2)),
+                        Text(
+                          book.authorLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: sans(12, color: Dn.text2),
+                        ),
                       ],
                     ),
                   ),
@@ -295,7 +317,12 @@ class FeedCard extends StatelessWidget {
                   if (item.reason.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 5),
-                      child: Text(item.reason, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(12, weight: FontWeight.w600, color: Dn.violet, height: 1.35)),
+                      child: Text(
+                        item.reason,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: sans(12, weight: FontWeight.w600, color: Dn.violet, height: 1.35),
+                      ),
                     ),
                   const Spacer(),
                   const SizedBox(height: 10),
@@ -305,7 +332,9 @@ class FeedCard extends StatelessWidget {
                         child: ThumbUp(title: book.title, on: item.vote == 'up', pops: entry.pops, onTap: () => feed.like(entry)),
                       ),
                       const SizedBox(width: 6),
-                      Expanded(child: ThumbDown(title: book.title, onTap: () => feed.dislike(entry))),
+                      Expanded(
+                        child: ThumbDown(title: book.title, onTap: () => feed.dislike(entry)),
+                      ),
                     ],
                   ),
                 ],
@@ -338,17 +367,25 @@ class FeedHeroCard extends StatelessWidget {
         scale: 0.94,
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+          decoration: BoxDecoration(
+            color: Dn.ink1,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Dn.line),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               Positioned(
-                left: -54,
-                top: -54,
-                width: 250,
-                height: 290,
-                child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, opacity: 0.6, breathe: true)),
+                left: -80,
+                top: -70,
+                width: 290,
+                height: 330,
+                child: CoverColor(
+                  url: book.coverUrl,
+                  seed: book.id,
+                  builder: (context, color) => Glow(color: color, opacity: 0.6, breathe: true),
+                ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,17 +409,23 @@ class FeedHeroCard extends StatelessWidget {
                               children: [
                                 Eyebrow(entry.eyebrow ?? 'Top pick for you', color: Dn.gold),
                                 const SizedBox(height: 6),
-                                Text(book.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: display(21, color: Dn.text, height: 1.12)),
+                                Text(
+                                  book.title,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: display(21, color: Dn.text, height: 1.12),
+                                ),
                                 const SizedBox(height: 4),
-                                Text(book.authorLine, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, color: Dn.text2)),
+                                Text(
+                                  book.authorLine,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: sans(13, color: Dn.text2),
+                                ),
                                 const SizedBox(height: 8),
                                 RatingLine(rating, size: 13),
                                 const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 4,
-                                  runSpacing: 4,
-                                  children: [for (final g in book.categories.take(2)) Tag(g)],
-                                ),
+                                Wrap(spacing: 4, runSpacing: 4, children: [for (final g in book.categories.take(2)) Tag(g)]),
                               ],
                             ),
                           ),
@@ -394,7 +437,12 @@ class FeedHeroCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(item.reason, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w600, color: Dn.violet, height: 1.35)),
+                        child: Text(
+                          item.reason,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: sans(13, weight: FontWeight.w600, color: Dn.violet, height: 1.35),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       ThumbUp(title: book.title, on: item.vote == 'up', pops: entry.pops, onTap: () => feed.like(entry), width: 56),
@@ -420,7 +468,9 @@ class FeedStripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = row.strip.items;
-    final line = MediaQuery.textScalerOf(context).scale(13) * 1.3;
+    final scaler = MediaQuery.textScalerOf(context);
+    final line = scaler.scale(13) * 1.3;
+    final rating = scaler.scale(12) * 1.45;
     return Rise(
       child: Container(
         padding: const EdgeInsets.only(top: 12),
@@ -444,7 +494,8 @@ class FeedStripCard extends StatelessWidget {
               ),
             ),
             SizedBox(
-              height: 192 + 8 + line * 2 + 22 + 14,
+              // Padding, cover, title (two lines), rating line, and a little room.
+              height: 12 + 192 + 8 + line * 2 + 3 + rating + 14 + 6,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
@@ -456,7 +507,13 @@ class FeedStripCard extends StatelessWidget {
                       width: 128,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [Skeleton(width: 128, height: 192, radius: 10), SizedBox(height: 10), Skeleton(width: 100, height: 12), SizedBox(height: 6), Skeleton(width: 70, height: 10)],
+                        children: [
+                          Skeleton(width: 128, height: 192, radius: 10),
+                          SizedBox(height: 10),
+                          Skeleton(width: 100, height: 12),
+                          SizedBox(height: 6),
+                          Skeleton(width: 70, height: 10),
+                        ],
                       ),
                     );
                   }
@@ -479,17 +536,26 @@ class FeedStripCard extends StatelessWidget {
                               clipBehavior: Clip.none,
                               children: [
                                 Positioned(
-                                  left: 8,
-                                  top: 20,
-                                  width: 112,
-                                  height: 150,
-                                  child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, c) => Glow(color: c, opacity: 0.5)),
+                                  left: -12,
+                                  top: 6,
+                                  width: 152,
+                                  height: 204,
+                                  child: CoverColor(
+                                    url: book.coverUrl,
+                                    seed: book.id,
+                                    builder: (context, c) => Glow(color: c, opacity: 0.5),
+                                  ),
                                 ),
                                 BookCover.of(book, width: 128, heroTag: tag),
                               ],
                             ),
                             const SizedBox(height: 8),
-                            Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3)),
+                            Text(
+                              book.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3),
+                            ),
                             const SizedBox(height: 3),
                             RatingLine(item.rating ?? book.best, size: 11, showCount: false, color: Dn.text3),
                           ],
@@ -524,14 +590,27 @@ class FeedDividerView extends StatelessWidget {
               const SizedBox(width: 12),
               const BkIcon(BkIcons.sparkle, size: 16, color: Dn.gold),
               const SizedBox(width: 6),
-              Flexible(child: Semantics(header: true, child: Text(divider.label, textAlign: TextAlign.center, style: display(20, color: Dn.text)))),
+              Flexible(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    divider.label,
+                    textAlign: TextAlign.center,
+                    style: display(20, color: Dn.text),
+                  ),
+                ),
+              ),
               const SizedBox(width: 12),
               const Expanded(child: Divider(color: Color(0x59F5B544))),
             ],
           ),
           if (divider.sub.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(divider.sub, textAlign: TextAlign.center, style: sans(12, color: Dn.text3, height: 1.4)),
+            Text(
+              divider.sub,
+              textAlign: TextAlign.center,
+              style: sans(12, color: Dn.text3, height: 1.4),
+            ),
           ],
         ],
       ),
@@ -547,11 +626,18 @@ class FeedSkeletons extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget card(double w1, double w2) => Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+      decoration: BoxDecoration(
+        color: Dn.ink1,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Dn.line),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AspectRatio(aspectRatio: 2 / 3, child: Skeleton(radius: 10, height: double.infinity, widthFactor: 1)),
+          const AspectRatio(
+            aspectRatio: 2 / 3,
+            child: Skeleton(radius: 10, height: double.infinity, widthFactor: 1),
+          ),
           const SizedBox(height: 12),
           Skeleton(height: 14, widthFactor: w1),
           const SizedBox(height: 8),
@@ -561,9 +647,9 @@ class FeedSkeletons extends StatelessWidget {
           const SizedBox(height: 12),
           const Row(
             children: [
-              Expanded(child: Skeleton(height: 44, radius: 14, widthFactor: 1)),
+              Expanded(child: Skeleton(height: 48, radius: 14, widthFactor: 1)),
               SizedBox(width: 6),
-              Expanded(child: Skeleton(height: 44, radius: 14, widthFactor: 1)),
+              Expanded(child: Skeleton(height: 48, radius: 14, widthFactor: 1)),
             ],
           ),
         ],
@@ -575,12 +661,20 @@ class FeedSkeletons extends StatelessWidget {
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Expanded(child: card(0.86, 0.6)), const SizedBox(width: 12), Expanded(child: card(0.7, 0.5))],
+            children: [
+              Expanded(child: card(0.86, 0.6)),
+              const SizedBox(width: 12),
+              Expanded(child: card(0.7, 0.5)),
+            ],
           ),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Expanded(child: card(0.78, 0.44)), const SizedBox(width: 12), Expanded(child: card(0.9, 0.62))],
+            children: [
+              Expanded(child: card(0.78, 0.44)),
+              const SizedBox(width: 12),
+              Expanded(child: card(0.9, 0.62)),
+            ],
           ),
         ],
       ),
@@ -604,9 +698,13 @@ class FeedRowView extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: FeedCard(key: ValueKey('c-${cards[0].serial}'), entry: cards[0], feed: feed)),
+              Expanded(
+                child: FeedCard(key: ValueKey('c-${cards[0].serial}'), entry: cards[0], feed: feed),
+              ),
               const SizedBox(width: 12),
-              Expanded(child: cards.length > 1 ? FeedCard(key: ValueKey('c-${cards[1].serial}'), entry: cards[1], feed: feed) : const SizedBox.shrink()),
+              Expanded(
+                child: cards.length > 1 ? FeedCard(key: ValueKey('c-${cards[1].serial}'), entry: cards[1], feed: feed) : const SizedBox.shrink(),
+              ),
             ],
           ),
         ),

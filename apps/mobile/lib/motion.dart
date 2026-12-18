@@ -148,11 +148,7 @@ class _SweepPainter extends CustomPainter {
     final band = math.max(size.width * 0.45, 40.0);
     final x = -band * 1.2 + (band * 3.8) * t;
     final rect = Rect.fromLTWH(x, 0, band, size.height);
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(colors: [Color(0x00FFFFFF), Color(0x14FFFFFF), Color(0x00FFFFFF)]).createShader(rect),
-    );
+    canvas.drawRect(rect, Paint()..shader = const LinearGradient(colors: [Color(0x00FFFFFF), Color(0x14FFFFFF), Color(0x00FFFFFF)]).createShader(rect));
   }
 
   @override
@@ -216,7 +212,9 @@ class _EqBarsState extends State<EqBars> with SingleTickerProviderStateMixin {
               Container(
                 width: 3,
                 // Up and down like the design's `alternate` keyframes, each bar a little out of step.
-                height: widget.height * (_beat.isAnimating ? 0.22 + 0.78 * (0.5 - 0.5 * math.cos(((_beat.value + _phases[i % 4]) % 1) * 2 * math.pi)) : 0.55 + 0.15 * (i % 2)),
+                height:
+                    widget.height *
+                    (_beat.isAnimating ? 0.22 + 0.78 * (0.5 - 0.5 * math.cos(((_beat.value + _phases[i % 4]) % 1) * 2 * math.pi)) : 0.55 + 0.15 * (i % 2)),
                 margin: EdgeInsets.only(left: i == 0 ? 0 : 2),
                 decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2)),
               ),
@@ -275,8 +273,15 @@ class _GlowState extends State<Glow> with SingleTickerProviderStateMixin {
               return DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    colors: [c.withValues(alpha: o), c.withValues(alpha: o * 0.55), c.withValues(alpha: o * 0.18), c.withValues(alpha: 0)],
-                    stops: const [0, 0.35, 0.68, 1],
+                    // A soft disc that holds its colour most of the way out, like the design's blurred radial.
+                    colors: [
+                      c.withValues(alpha: o),
+                      c.withValues(alpha: o * 0.8),
+                      c.withValues(alpha: o * 0.38),
+                      c.withValues(alpha: o * 0.1),
+                      c.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.42, 0.7, 0.88, 1],
                   ),
                 ),
               );
@@ -360,10 +365,16 @@ class _PlayRingsState extends State<PlayRings> with TickerProviderStateMixin {
               },
             ),
           if (on && widget.dashed)
-            IgnorePointer(
-              child: RotationTransition(
-                turns: _spin,
-                child: SizedBox.square(dimension: widget.size + 28, child: const CustomPaint(painter: _DashedRing())),
+            Positioned(
+              left: -14,
+              top: -14,
+              right: -14,
+              bottom: -14,
+              child: IgnorePointer(
+                child: RotationTransition(
+                  turns: _spin,
+                  child: const CustomPaint(painter: _DashedRing()),
+                ),
               ),
             ),
           ?widget.child,

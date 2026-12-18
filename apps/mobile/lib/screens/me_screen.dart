@@ -79,7 +79,12 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
           return ListView(
             padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.paddingOf(context).bottom + 16),
             children: [
-              Rise(child: Semantics(header: true, child: Text('Me', style: display(32, color: Dn.text)))),
+              Rise(
+                child: Semantics(
+                  header: true,
+                  child: Text('Me', style: display(32, color: Dn.text)),
+                ),
+              ),
               const SizedBox(height: 16),
               Rise(
                 index: 1,
@@ -102,17 +107,18 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
                             const SizedBox(height: 2),
                             Row(
                               children: [
-                                Container(width: 8, height: 8, decoration: const BoxDecoration(color: Dn.ok, shape: BoxShape.circle)),
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(color: Dn.ok, shape: BoxShape.circle),
+                                ),
                                 const SizedBox(width: 6),
                                 Flexible(
-                                  child: Text(
-                                    switch (session.method) {
-                                      'google' => 'Signed in with Google',
-                                      'password' => 'Signed in with your password',
-                                      _ => 'Signed in',
-                                    },
-                                    style: sans(13, color: Dn.text2),
-                                  ),
+                                  child: Text(switch (session.method) {
+                                    'google' => 'Signed in with Google',
+                                    'password' => 'Signed in with your password',
+                                    _ => 'Signed in',
+                                  }, style: sans(13, color: Dn.text2)),
                                 ),
                               ],
                             ),
@@ -146,7 +152,10 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Google Play Books', style: sans(14, weight: FontWeight.w700, color: Dn.text)),
+                            Text(
+                              'Google Play Books',
+                              style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                            ),
                             Text(
                               owned.isEmpty
                                   ? 'Link it in Admin › Settings on the website; its books show on your shelves.'
@@ -171,9 +180,15 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              RotationTransition(turns: _spin, child: const BkIcon(BkIcons.refresh, size: 18, color: Dn.text)),
+                              RotationTransition(
+                                turns: _spin,
+                                child: const BkIcon(BkIcons.refresh, size: 18, color: Dn.text),
+                              ),
                               const SizedBox(width: 6),
-                              Text(stores.shelf.loading ? 'Syncing' : 'Sync', style: sans(13, weight: FontWeight.w700, color: Dn.text)),
+                              Text(
+                                stores.shelf.loading ? 'Syncing' : 'Sync',
+                                style: sans(13, weight: FontWeight.w700, color: Dn.text),
+                              ),
                             ],
                           ),
                         ),
@@ -197,7 +212,12 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(14, weight: FontWeight.w700, color: Dn.text)),
+                            Text(
+                              host,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                            ),
                             Text(appVersion == 'dev' ? 'Development build' : 'Version $appVersion', style: sans(12, color: Dn.text3)),
                           ],
                         ),
@@ -234,14 +254,24 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
     final (title, sub, color, bg, border) = !_checked
         ? ('Checking for updates…', 'Asking the server for the newest build', Dn.text2, Dn.ink1, Dn.line)
         : update != null
-        ? ('Bookly ${update.version} is ready', 'You have $appVersion. The new APK downloads and Android installs it.', Dn.gold, Dn.goldSoft, const Color(0x59F5B544))
+        ? (
+            'Bookly ${update.version} is ready',
+            'You have $appVersion. The new APK downloads and Android installs it.',
+            Dn.gold,
+            Dn.goldSoft,
+            const Color(0x59F5B544),
+          )
         : dev
         ? ('Development build', 'Release builds tell you here when a new version is out.', Dn.text2, Dn.ink1, Dn.line)
         : ('Bookly is up to date', 'Version $appVersion', Dn.ok, const Color(0x1A5FD3A0), const Color(0x405FD3A0));
     return AnimatedContainer(
       duration: motion(context, 400),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20), border: Border.all(color: border)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border),
+      ),
       child: Row(
         children: [
           Container(
@@ -249,14 +279,19 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
             height: 40,
             decoration: BoxDecoration(color: const Color(0x590B0C16), borderRadius: BorderRadius.circular(12)),
             alignment: Alignment.center,
-            child: !_checked ? const Spinner(size: 18, color: Dn.text2) : BkIcon(update == null && !dev ? BkIcons.check : BkIcons.update, size: 20, color: color),
+            child: !_checked
+                ? const Spinner(size: 18, color: Dn.text2)
+                : BkIcon(update == null && !dev ? BkIcons.check : BkIcons.update, size: 20, color: color),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: sans(14, weight: FontWeight.w800, color: Dn.text)),
+                Text(
+                  title,
+                  style: sans(14, weight: FontWeight.w800, color: Dn.text),
+                ),
                 Text(sub, style: sans(12, color: Dn.text2, height: 1.35)),
               ],
             ),

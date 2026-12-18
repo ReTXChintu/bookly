@@ -76,13 +76,20 @@ class _UpdateBannerState extends State<UpdateBanner> {
               child: Rise(
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-                  decoration: BoxDecoration(color: Dn.goldSoft, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x59F5B544))),
+                  decoration: BoxDecoration(
+                    color: Dn.goldSoft,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0x59F5B544)),
+                  ),
                   child: Row(
                     children: [
                       const BkIcon(BkIcons.update, size: 20, color: Dn.gold),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text('Bookly ${update.version} is out. You have $appVersion.', style: sans(13, weight: FontWeight.w600, color: Dn.text, height: 1.35)),
+                        child: Text(
+                          'Bookly ${update.version} is out. You have $appVersion.',
+                          style: sans(13, weight: FontWeight.w600, color: Dn.text, height: 1.35),
+                        ),
                       ),
                       PillButton(label: 'Update', height: 40, expand: false, fontSize: 13, onTap: () => installUpdate(update)),
                       RoundButton(BkIcons.x, label: 'Dismiss', iconSize: 18, onTap: () => setState(() => _dismissed = true)),

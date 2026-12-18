@@ -84,7 +84,10 @@ _Glyph _glyph(BkIcons icon) => _glyphs[icon] ??= switch (icon) {
   BkIcons.search => _Glyph([_Shape.path('M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14zM20 20l-3.6-3.6')]),
   BkIcons.library => _Glyph([_Shape.path('M5 4h3.5v16H5zM10.5 4H14v16h-3.5zM16 5.2l3.2-.8 3 14.6-3.2.8z')]),
   BkIcons.me => _Glyph([_Shape.path('M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0')]),
-  BkIcons.logo => _Glyph([_Shape.path('M5 4.5h9a4 4 0 0 1 4 4V20H8.5A3.5 3.5 0 0 1 5 16.5zM5 16.5A3.5 3.5 0 0 1 8.5 13H18'), _Shape.path('M8.9 8.3v2.2M11.5 6.6v3.9M14.1 7.6v2.9')]),
+  BkIcons.logo => _Glyph([
+    _Shape.path('M5 4.5h9a4 4 0 0 1 4 4V20H8.5A3.5 3.5 0 0 1 5 16.5zM5 16.5A3.5 3.5 0 0 1 8.5 13H18'),
+    _Shape.path('M8.9 8.3v2.2M11.5 6.6v3.9M14.1 7.6v2.9'),
+  ]),
   BkIcons.star => _Glyph([_Shape.path(_star, fill: true)]),
   BkIcons.starOutline => _Glyph([_Shape.path(_star)]),
   BkIcons.play => _Glyph([_Shape.path('M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z', fill: true)]),
@@ -101,7 +104,9 @@ _Glyph _glyph(BkIcons icon) => _glyphs[icon] ??= switch (icon) {
   BkIcons.refresh => _Glyph([_Shape.path('M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4')]),
   BkIcons.headphones => _Glyph([_Shape.path('M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z')]),
   BkIcons.openBook => _Glyph([
-    _Shape.path('M3 5.5A1.5 1.5 0 0 1 4.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H3zM21 5.5A1.5 1.5 0 0 0 19.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H21z'),
+    _Shape.path(
+      'M3 5.5A1.5 1.5 0 0 1 4.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H3zM21 5.5A1.5 1.5 0 0 0 19.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H21z',
+    ),
   ]),
   BkIcons.bookmark => _Glyph([_Shape.path('M6 4h12v16l-6-4-6 4z')]),
   BkIcons.check => _Glyph([_Shape.path('m5 12.5 4.5 4.5L19 7.5')]),
@@ -257,7 +262,15 @@ class _IconPainter extends CustomPainter {
         canvas.drawPath(shape.path, paint);
         continue;
       }
-      if (fill != null) canvas.drawPath(shape.path, Paint()..color = fill!..style = PaintingStyle.fill..isAntiAlias = true);
+      if (fill != null) {
+        canvas.drawPath(
+          shape.path,
+          Paint()
+            ..color = fill!
+            ..style = PaintingStyle.fill
+            ..isAntiAlias = true,
+        );
+      }
       paint
         ..style = PaintingStyle.stroke
         ..strokeWidth = shape.stroke ?? 1.8
@@ -270,7 +283,14 @@ class _IconPainter extends CustomPainter {
       final text = TextPainter(
         text: TextSpan(
           text: label,
-          style: TextStyle(fontFamily: 'Manrope', fontSize: 7, fontWeight: FontWeight.w800, fontVariations: const [FontVariation('wght', 800)], color: color, height: 1),
+          style: TextStyle(
+            fontFamily: 'Manrope',
+            fontSize: 7,
+            fontWeight: FontWeight.w800,
+            fontVariations: const [FontVariation('wght', 800)],
+            color: color,
+            height: 1,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

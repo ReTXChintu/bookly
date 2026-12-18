@@ -53,7 +53,10 @@ class ShelfStore extends ChangeNotifier {
     }
   }
 
-  List<ShelfBook> on(String status) => [for (final b in books ?? const <ShelfBook>[]) if (b.shelf.status == status) b];
+  List<ShelfBook> on(String status) => [
+    for (final b in books ?? const <ShelfBook>[])
+      if (b.shelf.status == status) b,
+  ];
 
   /// The book for "Continue listening": the most recently moved book being read that has audio.
   ShelfBook? get listening => on('reading').where((b) => b.hasAudio).firstOrNull;
@@ -126,7 +129,11 @@ class LegacyFeed implements FeedSource {
   Future<FeedPage> page({required String genre, String? cursor, required int limit}) async {
     if (_ids.isEmpty) await genres();
     // The cursor is the place in the queue: the chosen genre (or "For you") first, then every other genre.
-    final queue = <String?>[if (genre == 'for-you') null else genre, for (final label in _ids.keys) if (label != genre) label];
+    final queue = <String?>[
+      if (genre == 'for-you') null else genre,
+      for (final label in _ids.keys)
+        if (label != genre) label,
+    ];
     var at = int.tryParse(cursor ?? '') ?? 0;
     if (cursor == null) {
       _served.clear();
@@ -138,9 +145,16 @@ class LegacyFeed implements FeedSource {
         // Every row has been shown: a second look at what was not voted on.
         _round++;
         at = 0;
-        final again = [for (final item in _served.values) if (!_votes.containsKey(item.book.id)) item]..shuffle(math.Random(_round));
+        final again = [
+          for (final item in _served.values)
+            if (!_votes.containsKey(item.book.id)) item,
+        ]..shuffle(math.Random(_round));
         if (again.isNotEmpty) {
-          return FeedPage([for (final i in again.take(24)) FeedItem(book: i.book, reason: i.reason, rating: i.rating)], '${queue.length}', 'Worth a second look');
+          return FeedPage(
+            [for (final i in again.take(24)) FeedItem(book: i.book, reason: i.reason, rating: i.rating)],
+            '${queue.length}',
+            'Worth a second look',
+          );
         }
       }
       final label = queue[at];
@@ -236,13 +250,23 @@ class FeedStore extends ChangeNotifier {
   bool _secondLook = false;
   bool _beyond = false;
   bool _disposed = false;
+
+  /// Pages in a row that brought no new books. After two, the feed stops fetching by itself
+  /// (so a server with nothing to give is not asked again and again) until "Load more" is pressed.
+  int _emptyPages = 0;
+  bool get stalled => _emptyPages >= 2;
   Future<void> _queue = Future.value();
   Timer? _tasteTimer;
 
   int get shown => entries.whereType<FeedBook>().where((e) => !e.leaving).length;
 
+  /// A source given by a test instead of the server.
+  @visibleForTesting
+  FeedSource? get testSource => null;
+
   FeedSource? get _api {
     if (_source != null) return _source;
+    if (testSource != null) return _source = testSource;
     final api = session.api;
     if (api == null) return null;
     if (kDebugMode && fakeFeed) return _source = FakeFeed();
@@ -307,14 +331,16 @@ class FeedStore extends ChangeNotifier {
     _count = 0;
     _secondLook = false;
     _beyond = false;
+    _emptyPages = 0;
     failed = false;
     _notify();
     await loadMore(first: true);
   }
 
   /// The next page: twelve books first, then eight at a time, for ever.
-  Future<void> loadMore({bool first = false}) async {
+  Future<void> loadMore({bool first = false, bool manual = false}) async {
     if (loading && !first) return;
+    if (manual) _emptyPages = 0;
     final source = _api;
     if (source == null) return;
     final generation = _generation;
@@ -325,7 +351,9 @@ class FeedStore extends ChangeNotifier {
       final page = await _serial(() => source.page(genre: genre, cursor: _cursor, limit: entries.isEmpty ? 12 : 8));
       if (generation != _generation) return;
       _cursor = page.nextCursor;
+      final before = entries.length;
       _add(page);
+      _emptyPages = entries.length > before ? 0 : _emptyPages + 1;
     } on ApiException catch (e) {
       if (generation != _generation) return;
       if (e.status == 404 && !legacy) {
@@ -405,7 +433,10 @@ class FeedStore extends ChangeNotifier {
       if (generation != _generation) return;
       _cursor = page.nextCursor;
       final inFeed = {for (final e in entries.whereType<FeedBook>()) e.item.book.id};
-      strip.items = [for (final i in page.items) if (!inFeed.contains(i.book.id) && i.book.id != book.id) i].take(3).toList();
+      strip.items = [
+        for (final i in page.items)
+          if (!inFeed.contains(i.book.id) && i.book.id != book.id) i,
+      ].take(3).toList();
       if (strip.items!.isEmpty) strips.remove(book.id);
     } catch (_) {
       strips.remove(book.id);

@@ -165,7 +165,10 @@ ThemeData buildTheme() {
     popupMenuTheme: PopupMenuThemeData(
       color: Dn.ink2,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Dn.line2)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Dn.line2),
+      ),
       textStyle: sans(15, color: Dn.text),
     ),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.transparent, elevation: 0, surfaceTintColor: Colors.transparent),
@@ -173,17 +176,15 @@ ThemeData buildTheme() {
       behavior: SnackBarBehavior.floating,
       backgroundColor: Dn.ink3,
       contentTextStyle: sans(13, weight: FontWeight.w600, color: Dn.text, height: 1.35),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Dn.line2)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Dn.line2),
+      ),
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(color: Dn.ink3, borderRadius: BorderRadius.circular(8)),
       textStyle: sans(13, color: Dn.text),
     ),
-    sliderTheme: const SliderThemeData(
-      activeTrackColor: Dn.gold,
-      inactiveTrackColor: Dn.ink3,
-      thumbColor: Dn.text,
-      overlayColor: Color(0x40F5B544),
-    ),
+    sliderTheme: const SliderThemeData(activeTrackColor: Dn.gold, inactiveTrackColor: Dn.ink3, thumbColor: Dn.text, overlayColor: Color(0x40F5B544)),
   );
 }

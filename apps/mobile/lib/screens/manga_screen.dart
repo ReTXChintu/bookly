@@ -183,7 +183,11 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
               child: SizedBox(
                 width: 360,
                 height: 460,
-                child: CoverColor(url: widget.book.coverUrl, seed: widget.book.id, builder: (context, color) => Glow(color: color, breathe: true)),
+                child: CoverColor(
+                  url: widget.book.coverUrl,
+                  seed: widget.book.id,
+                  builder: (context, color) => Glow(color: color, breathe: true),
+                ),
               ),
             ),
           ),
@@ -248,7 +252,10 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
 
   Widget _topBar(double top) => Container(
     padding: EdgeInsets.fromLTRB(8, top + 4, 8, 4),
-    decoration: const BoxDecoration(color: Color(0xE60B0C16), border: Border(bottom: BorderSide(color: Dn.line))),
+    decoration: const BoxDecoration(
+      color: Color(0xE60B0C16),
+      border: Border(bottom: BorderSide(color: Dn.line)),
+    ),
     child: Row(
       children: [
         RoundButton(BkIcons.back, label: 'Close reader', color: Dn.text, onTap: () => Navigator.of(context).maybePop()),
@@ -257,8 +264,19 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17, color: Dn.text)),
-              if (widget.book.authors.isNotEmpty) Text(widget.book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(12, color: Dn.text3)),
+              Text(
+                widget.book.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: display(17, color: Dn.text),
+              ),
+              if (widget.book.authors.isNotEmpty)
+                Text(
+                  widget.book.authorLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(12, color: Dn.text3),
+                ),
             ],
           ),
         ),
@@ -281,7 +299,10 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: Dn.goldSoft, borderRadius: BorderRadius.circular(999)),
-                  child: Text(_rtl ? 'Right to left' : 'Left to right', style: sans(11, weight: FontWeight.w800, color: Dn.gold)),
+                  child: Text(
+                    _rtl ? 'Right to left' : 'Left to right',
+                    style: sans(11, weight: FontWeight.w800, color: Dn.gold),
+                  ),
                 ),
               ),
             ),
@@ -311,9 +332,8 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
                 fit: BoxFit.contain,
                 gaplessPlayback: true,
                 semanticLabel: 'Page ${index + 1} of $_count',
-                frameBuilder: (context, child, frame, sync) => sync || frame != null
-                    ? child
-                    : const SizedBox(width: 280, height: 420, child: Skeleton(height: 420, widthFactor: 1, radius: 6)),
+                frameBuilder: (context, child, frame, sync) =>
+                    sync || frame != null ? child : const SizedBox(width: 280, height: 420, child: Skeleton(height: 420, widthFactor: 1, radius: 6)),
                 errorBuilder: (context, error, stack) => Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
@@ -334,14 +354,20 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
     final page = _index + 1;
     return Container(
       padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + bottom),
-      decoration: const BoxDecoration(color: Color(0xE60B0C16), border: Border(top: BorderSide(color: Dn.line))),
+      decoration: const BoxDecoration(
+        color: Color(0xE60B0C16),
+        border: Border(top: BorderSide(color: Dn.line)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('$page / $_count', style: display(22, color: Dn.text).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              Text(
+                '$page / $_count',
+                style: display(22, color: Dn.text).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
               const Spacer(),
               Flexible(
                 child: Text(

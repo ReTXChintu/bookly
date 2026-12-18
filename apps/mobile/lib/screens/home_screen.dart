@@ -56,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
   final _forYou = GlobalKey();
   bool _checking = false;
+  FeedStore? _feed;
 
   @override
   void initState() {
@@ -82,9 +83,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// The feed loads its next page as the reader comes within a screen or so of its end.
   void _nearEnd() {
-    if (!_scroll.hasClients) return;
-    final feed = Stores.of(context).feed;
-    if (_scroll.position.extentAfter < 1200 && !feed.loading && !feed.failed) feed.loadMore();
+    final feed = _feed;
+    if (!_scroll.hasClients || feed == null) return;
+    if (_scroll.position.extentAfter < 1200 && !feed.loading && !feed.failed && !feed.stalled) feed.loadMore();
   }
 
   /// After a page arrives: if it still does not reach past the screen, fetch another.
@@ -126,6 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, _) {
         final shelf = stores.shelf;
         final feed = stores.feed;
+        _feed = feed;
         if (shelf.error is ApiException && (shelf.error as ApiException).signedOut) {
           WidgetsBinding.instance.addPostFrameCallback((_) => scope.session.signOut());
         }
@@ -152,15 +154,29 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Rise(child: _Greeting()),
                       ..._shelfPart(context, stores),
                       const SizedBox(height: 18),
-                      Rise(index: 7, child: KeyedSubtree(key: _forYou, child: _ForYouHeader(feed: feed))),
-                      if (feed.liked.isNotEmpty) ...[const SizedBox(height: 12), Rise(index: 8, child: _Taste(liked: feed.liked))],
+                      Rise(
+                        index: 7,
+                        child: KeyedSubtree(
+                          key: _forYou,
+                          child: _ForYouHeader(feed: feed),
+                        ),
+                      ),
+                      // Always there, one line tall, so a new liked genre never shifts the feed under the reader's finger.
+                      const SizedBox(height: 12),
+                      Rise(index: 8, child: _Taste(liked: feed.liked)),
                     ],
                   ),
                 ),
-                SliverPersistentHeader(pinned: true, delegate: _GenreChips(feed: feed, onPick: _pickGenre)),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _GenreChips(feed: feed, onPick: _pickGenre),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList.builder(itemCount: rows.length, itemBuilder: (context, i) => FeedRowView(row: rows[i], feed: feed)),
+                  sliver: SliverList.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) => FeedRowView(row: rows[i], feed: feed),
+                  ),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(16, 12, 16, bottom + 16),
@@ -172,9 +188,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.all(14),
                           child: Row(
                             children: [
-                              Expanded(child: Text('The picks could not load. Check the connection and try again.', style: sans(13, color: Dn.text2, height: 1.4))),
+                              Expanded(
+                                child: Text('The picks could not load. Check the connection and try again.', style: sans(13, color: Dn.text2, height: 1.4)),
+                              ),
                               const SizedBox(width: 12),
-                              PillButton(label: 'Try again', height: 44, expand: false, fontSize: 13, onTap: () => feed.loadMore()),
+                              PillButton(label: 'Try again', height: 44, expand: false, fontSize: 13, onTap: () => feed.loadMore(manual: true)),
                             ],
                           ),
                         )
@@ -203,9 +221,17 @@ class _HomeScreenState extends State<HomeScreen> {
           Panel(
             child: Column(
               children: [
-                Text('${shelf.error}', textAlign: TextAlign.center, style: sans(14, color: Dn.text2, height: 1.5)),
+                Text(
+                  '${shelf.error}',
+                  textAlign: TextAlign.center,
+                  style: sans(14, color: Dn.text2, height: 1.5),
+                ),
                 const SizedBox(height: 4),
-                Text('Books you downloaded are in Library.', textAlign: TextAlign.center, style: sans(12, color: Dn.text3)),
+                Text(
+                  'Books you downloaded are in Library.',
+                  textAlign: TextAlign.center,
+                  style: sans(12, color: Dn.text3),
+                ),
                 const SizedBox(height: 12),
                 PillButton(label: 'Try again', height: 44, expand: false, onTap: shelf.load),
               ],
@@ -223,7 +249,15 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [Skeleton(width: 110, height: 10), SizedBox(height: 12), Skeleton(height: 20, widthFactor: 0.8), SizedBox(height: 10), Skeleton(height: 12, widthFactor: 0.5), SizedBox(height: 40), Skeleton(height: 5, widthFactor: 1)],
+                  children: const [
+                    Skeleton(width: 110, height: 10),
+                    SizedBox(height: 12),
+                    Skeleton(height: 20, widthFactor: 0.8),
+                    SizedBox(height: 10),
+                    Skeleton(height: 12, widthFactor: 0.5),
+                    SizedBox(height: 40),
+                    Skeleton(height: 5, widthFactor: 1),
+                  ],
                 ),
               ),
             ],
@@ -235,13 +269,34 @@ class _HomeScreenState extends State<HomeScreen> {
     final listening = shelf.listening;
     final heroBook = player.book != null ? (books.where((b) => b.book.id == player.book!.id).firstOrNull) : listening;
     final showHero = player.book != null || listening != null;
-    final reading = [for (final b in shelf.on('reading')) if (!showHero || b.book.id != (player.book?.id ?? listening?.book.id)) b];
+    final reading = [
+      for (final b in shelf.on('reading'))
+        if (!showHero || b.book.id != (player.book?.id ?? listening?.book.id)) b,
+    ];
     final manga = stores.manga.latest;
     var i = 1;
     return [
-      if (showHero) ...[const SizedBox(height: 22), Rise(index: i++, child: _ContinueListening(entry: heroBook, detail: shelf.heroDetail))],
-      for (final b in reading) ...[const SizedBox(height: 14), Rise(index: i++, child: _ReadingCard(entry: b))],
-      if (manga != null) ...[const SizedBox(height: 14), Rise(index: i++, child: _MangaCard(record: manga))],
+      if (showHero) ...[
+        const SizedBox(height: 22),
+        Rise(
+          index: i++,
+          child: _ContinueListening(entry: heroBook, detail: shelf.heroDetail),
+        ),
+      ],
+      for (final b in reading) ...[
+        const SizedBox(height: 14),
+        Rise(
+          index: i++,
+          child: _ReadingCard(entry: b),
+        ),
+      ],
+      if (manga != null) ...[
+        const SizedBox(height: 14),
+        Rise(
+          index: i++,
+          child: _MangaCard(record: manga),
+        ),
+      ],
       if (books.isEmpty) ...[
         const SizedBox(height: 22),
         Rise(
@@ -289,7 +344,10 @@ class _TopBar extends StatelessWidget {
           child: const BkIcon(BkIcons.logo, size: 22, color: Color(0xFFFFF6EA)),
         ),
         const SizedBox(width: 10),
-        Semantics(header: true, child: Text('Bookly', style: display(21, color: Dn.text))),
+        Semantics(
+          header: true,
+          child: Text('Bookly', style: display(21, color: Dn.text)),
+        ),
         const Spacer(),
         RoundButton(BkIcons.search, label: 'Search', onTap: () => stores.goTab(1)),
         Press(
@@ -345,7 +403,10 @@ class _Greeting extends StatelessWidget {
       children: [
         Eyebrow('${_days[now.weekday - 1]} ${now.day} ${_months[now.month - 1]}'),
         const SizedBox(height: 6),
-        Semantics(header: true, child: Text(greeting, style: display(34, color: Dn.text, height: 1.08))),
+        Semantics(
+          header: true,
+          child: Text(greeting, style: display(34, color: Dn.text, height: 1.08)),
+        ),
         const SizedBox(height: 6),
         Text(mood, style: sans(15, color: Dn.text2, height: 1.4)),
       ],
@@ -355,37 +416,52 @@ class _Greeting extends StatelessWidget {
 
 /// The book being listened to: its cover glowing in its own colour, the chapter, the narrator,
 /// how far along, and a big violet play button.
-class _ContinueListening extends StatelessWidget {
+class _ContinueListening extends StatefulWidget {
   const _ContinueListening({required this.entry, required this.detail});
   final ShelfBook? entry;
   final BookDetail? detail;
 
+  @override
+  State<_ContinueListening> createState() => _ContinueListeningState();
+}
+
+class _ContinueListeningState extends State<_ContinueListening> {
+  /// The book is being loaded into the player: the button shows a spinner.
+  bool _opening = false;
+
   Future<void> _play(BuildContext context, Book book) async {
+    if (_opening) return;
+    final detail = widget.detail;
     final scope = AppScope.of(context);
     final player = scope.player;
     if (player.book?.id == book.id) {
-      if (!player.audio.playing) unawaited(player.audio.play());
+      if (!player.isPlaying) unawaited(player.toggle());
       openPlayer(context);
       return;
     }
     final api = scope.session.api;
     if (api == null) return;
+    setState(() => _opening = true);
     try {
       final d = detail?.book.id == book.id ? detail! : await api.book(book.id);
       await player.open(d, api);
-      unawaited(player.audio.play());
+      unawaited(player.toggle());
       if (context.mounted) openPlayer(context);
     } catch (error) {
       if (context.mounted) reportError(context, error);
+    } finally {
+      if (mounted) setState(() => _opening = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final detail = widget.detail;
     final player = AppScope.of(context).player;
-    final loaded = player.book != null && (entry == null || player.book!.id == entry!.book.id);
+    final loaded = player.book != null && (entry == null || player.book!.id == entry.book.id);
     final book = entry?.book ?? player.book!;
-    final playing = loaded && player.audio.playing;
+    final playing = loaded && player.isPlaying;
     final d = detail?.book.id == book.id ? detail : null;
     final track = loaded ? player.currentTrack : d?.tracks.where((t) => t.index == d.start?.track).firstOrNull ?? d?.tracks.firstOrNull;
     final voice = loaded ? player.voiceName : d?.audio.voiceName;
@@ -394,17 +470,25 @@ class _ContinueListening extends StatelessWidget {
     final resume = d?.start != null || loaded;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+      decoration: BoxDecoration(
+        color: Dn.ink1,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Dn.line),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned(
-            left: -46,
-            top: -36,
-            width: 220,
-            height: 240,
-            child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, breathe: true)),
+            left: -80,
+            top: -70,
+            width: 300,
+            height: 320,
+            child: CoverColor(
+              url: book.coverUrl,
+              seed: book.id,
+              builder: (context, color) => Glow(color: color, breathe: true),
+            ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -433,9 +517,19 @@ class _ContinueListening extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(24, color: Dn.text, height: 1.1)),
+                          Text(
+                            book.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: display(24, color: Dn.text, height: 1.1),
+                          ),
                           const SizedBox(height: 4),
-                          Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, color: Dn.text2)),
+                          Text(
+                            book.authorLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(13, color: Dn.text2),
+                          ),
                           const SizedBox(height: 6),
                           RatingLine(book.best),
                           if (track != null)
@@ -454,7 +548,10 @@ class _ContinueListening extends StatelessWidget {
                               children: [
                                 Expanded(child: GrowBar(progress, height: 5, delay: 120)),
                                 const SizedBox(width: 8),
-                                Text('${(progress * 100).round()}%', style: sans(12, weight: FontWeight.w700, color: Dn.gold, tabular: true)),
+                                Text(
+                                  '${(progress * 100).round()}%',
+                                  style: sans(12, weight: FontWeight.w700, color: Dn.gold, tabular: true),
+                                ),
                               ],
                             ),
                         ],
@@ -484,7 +581,7 @@ class _ContinueListening extends StatelessWidget {
                           boxShadow: [BoxShadow(color: Color(0xB3A99BFF), blurRadius: 28, spreadRadius: -8, offset: Offset(0, 10))],
                         ),
                         alignment: Alignment.center,
-                        child: BkIcon(playing ? BkIcons.pause : BkIcons.play, color: Dn.ink0),
+                        child: _opening ? const Spinner(size: 22, color: Dn.ink0) : BkIcon(playing ? BkIcons.pause : BkIcons.play, color: Dn.ink0),
                       ),
                     ),
                   ),
@@ -535,17 +632,25 @@ class _ReadingCard extends StatelessWidget {
       scale: 0.98,
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+        decoration: BoxDecoration(
+          color: Dn.ink1,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Dn.line),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: -32,
-              top: -22,
-              width: 120,
-              height: 120,
-              child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, opacity: 0.4)),
+              left: -52,
+              top: -40,
+              width: 170,
+              height: 170,
+              child: CoverColor(
+                url: book.coverUrl,
+                seed: book.id,
+                builder: (context, color) => Glow(color: color, opacity: 0.42),
+              ),
             ),
             Row(
               children: [
@@ -562,15 +667,28 @@ class _ReadingCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(18, color: Dn.text, height: 1.15)),
-                      Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, color: Dn.text2)),
+                      Text(
+                        book.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: display(18, color: Dn.text, height: 1.15),
+                      ),
+                      Text(
+                        book.authorLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sans(13, color: Dn.text2),
+                      ),
                       if (book.best != null) Padding(padding: const EdgeInsets.only(top: 4), child: RatingLine(book.best)),
                       const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(child: GrowBar(progress)),
                           const SizedBox(width: 8),
-                          Text('${(progress * 100).round()}%', style: sans(12, weight: FontWeight.w700, color: Dn.gold, tabular: true)),
+                          Text(
+                            '${(progress * 100).round()}%',
+                            style: sans(12, weight: FontWeight.w700, color: Dn.gold, tabular: true),
+                          ),
                         ],
                       ),
                     ],
@@ -602,17 +720,25 @@ class _MangaCard extends StatelessWidget {
       scale: 0.98,
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+        decoration: BoxDecoration(
+          color: Dn.ink1,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Dn.line),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              right: -30,
-              top: -20,
-              width: 150,
-              height: 150,
-              child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, opacity: 0.45)),
+              right: -40,
+              top: -30,
+              width: 180,
+              height: 180,
+              child: CoverColor(
+                url: book.coverUrl,
+                seed: book.id,
+                builder: (context, color) => Glow(color: color, opacity: 0.45),
+              ),
             ),
             Row(
               children: [
@@ -624,7 +750,12 @@ class _MangaCard extends StatelessWidget {
                     children: [
                       Eyebrow(record.rightToLeft ? 'Manga · right to left' : 'Comic · left to right'),
                       const SizedBox(height: 4),
-                      Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(18, color: Dn.text, height: 1.15)),
+                      Text(
+                        book.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: display(18, color: Dn.text, height: 1.15),
+                      ),
                       Text('Page ${record.page} of ${record.pages}', style: sans(13, color: Dn.text2)),
                       const SizedBox(height: 8),
                       GrowBar(record.page / record.pages, rtl: record.rightToLeft),
@@ -637,7 +768,10 @@ class _MangaCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(color: Dn.gold, borderRadius: BorderRadius.circular(999)),
                   alignment: Alignment.center,
-                  child: Text('Read', style: sans(13, weight: FontWeight.w700, color: Dn.goldInk)),
+                  child: Text(
+                    'Read',
+                    style: sans(13, weight: FontWeight.w700, color: Dn.goldInk),
+                  ),
                 ),
               ],
             ),
@@ -674,7 +808,10 @@ class _Carousel extends StatelessWidget {
           children: [
             SectionTitle(title, trailing: trailingNote(note ?? (books.isEmpty ? '' : plural(books.length, 'book')))),
             if (books.isEmpty)
-              Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text(empty!, style: sans(14, color: Dn.text3)))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Text(empty!, style: sans(14, color: Dn.text3)),
+              )
             else
               SizedBox(
                 height: height,
@@ -684,7 +821,10 @@ class _Carousel extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 12),
                   itemCount: books.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 14),
-                  itemBuilder: (context, i) => Rise(index: i, child: _CoverTile(entry: books[i], finished: finished, tag: '$tag-${books[i].book.id}')),
+                  itemBuilder: (context, i) => Rise(
+                    index: i,
+                    child: _CoverTile(entry: books[i], finished: finished, tag: '$tag-${books[i].book.id}'),
+                  ),
                 ),
               ),
           ],
@@ -718,11 +858,15 @@ class _CoverTile extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Positioned(
-                  left: 6,
-                  top: 24,
-                  width: 100,
-                  height: 130,
-                  child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, opacity: 0.5)),
+                  left: -18,
+                  top: 4,
+                  width: 148,
+                  height: 196,
+                  child: CoverColor(
+                    url: book.coverUrl,
+                    seed: book.id,
+                    builder: (context, color) => Glow(color: color, opacity: 0.5),
+                  ),
                 ),
                 BookCover.of(book, width: 112, heroTag: tag),
                 if (entry.hasAudio)
@@ -738,13 +882,27 @@ class _CoverTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3)),
-            if (!finished) Text(book.authorLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(12, color: Dn.text3, height: 1.35)),
+            Text(
+              book.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3),
+            ),
+            if (!finished)
+              Text(
+                book.authorLine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: sans(12, color: Dn.text3, height: 1.35),
+              ),
             RatingStack(book.best),
             if (finished && mine != null)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text('You rated it $mine', style: sans(11, weight: FontWeight.w700, color: Dn.text2)),
+                child: Text(
+                  'You rated it $mine',
+                  style: sans(11, weight: FontWeight.w700, color: Dn.text2),
+                ),
               ),
           ],
         ),
@@ -765,7 +923,10 @@ class _ForYouHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(header: true, child: Text('For you', style: display(26, color: Dn.text))),
+            Semantics(
+              header: true,
+              child: Text('For you', style: display(26, color: Dn.text)),
+            ),
             const SizedBox(height: 2),
             Text('Thumbs up for more like it, thumbs down for less. It never runs out.', style: sans(13, color: Dn.text3, height: 1.4)),
           ],
@@ -782,28 +943,46 @@ class _Taste extends StatelessWidget {
   final List<String> liked;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      const Padding(padding: EdgeInsets.only(right: 2), child: Eyebrow('Tuned to your taste', color: Dn.violet)),
-      for (final g in liked)
-        AnimatedContainer(
-          duration: motion(context, 300),
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(color: Dn.violetSoft, borderRadius: BorderRadius.circular(999)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 6, height: 6, decoration: const BoxDecoration(color: Dn.violet, shape: BoxShape.circle)),
-              const SizedBox(width: 5),
-              Text(g, style: sans(12, weight: FontWeight.w700, color: Dn.violetInk)),
-            ],
+  Widget build(BuildContext context) => SizedBox(
+    height: 28,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      children: [
+        const Center(
+          child: Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: Eyebrow('Tuned to your taste', color: Dn.violet),
           ),
         ),
-    ],
+        if (liked.isEmpty)
+          Center(
+            child: Text('a thumbs up or two shapes it', style: sans(12, color: Dn.text3)),
+          ),
+        for (final g in liked)
+          Container(
+            margin: const EdgeInsets.only(right: 6),
+            height: 26,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: Dn.violetSoft, borderRadius: BorderRadius.circular(999)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(color: Dn.violet, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  g,
+                  style: sans(12, weight: FontWeight.w700, color: Dn.violetInk),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
   );
 }
 
@@ -834,7 +1013,7 @@ class _GenreChips extends SliverPersistentHeaderDelegate {
             label: 'Pick a genre',
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               itemCount: chips.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
@@ -847,17 +1026,26 @@ class _GenreChips extends SliverPersistentHeaderDelegate {
                     label: value == 'for-you' ? 'For you' : value,
                     excludeChildSemantics: true,
                     radius: 999,
-                    child: AnimatedContainer(
-                      duration: motion(context, 250),
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: on ? Dn.gold : Dn.ink2,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: on ? Dn.gold : Dn.line),
+                    // 48 tall to the finger, 44 to the eye.
+                    child: SizedBox(
+                      height: 48,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: motion(context, 250),
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: on ? Dn.gold : Dn.ink2,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: on ? Dn.gold : Dn.line),
+                          ),
+                          child: Text(
+                            value == 'for-you' ? 'For you' : value,
+                            style: sans(13, weight: FontWeight.w700, color: on ? Dn.goldInk : Dn.text2),
+                          ),
+                        ),
                       ),
-                      child: Text(value == 'for-you' ? 'For you' : value, style: sans(13, weight: FontWeight.w700, color: on ? Dn.goldInk : Dn.text2)),
                     ),
                   ),
                 );
@@ -918,20 +1106,30 @@ class _SentinelState extends State<_Sentinel> with SingleTickerProviderStateMixi
       children: [
         Center(
           child: Press(
-            onTap: feed.loading ? null : () => feed.loadMore(),
+            onTap: feed.loading ? null : () => feed.loadMore(manual: true),
             label: feed.loading ? 'Loading more books' : 'Load more books',
             excludeChildSemantics: true,
             radius: 999,
             child: Container(
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 22),
-              decoration: BoxDecoration(color: Dn.ink2, borderRadius: BorderRadius.circular(999), border: Border.all(color: Dn.line2)),
+              decoration: BoxDecoration(
+                color: Dn.ink2,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Dn.line2),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  RotationTransition(turns: _spin, child: const BkIcon(BkIcons.refresh, size: 18, color: Dn.gold)),
+                  RotationTransition(
+                    turns: _spin,
+                    child: const BkIcon(BkIcons.refresh, size: 18, color: Dn.gold),
+                  ),
                   const SizedBox(width: 8),
-                  Text(feed.loading ? 'Finding more…' : 'Load more', style: sans(14, weight: FontWeight.w700, color: Dn.text)),
+                  Text(
+                    feed.loading ? 'Finding more…' : 'Load more',
+                    style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                  ),
                 ],
               ),
             ),
@@ -939,7 +1137,11 @@ class _SentinelState extends State<_Sentinel> with SingleTickerProviderStateMixi
         ),
         const SizedBox(height: 8),
         Text(
-          feed.legacy ? 'From your suggestions. The endless feed comes with the next server update.' : 'More keep coming as you scroll, tuned by every thumb.',
+          feed.stalled
+              ? 'No new picks just now. Try again in a moment.'
+              : feed.legacy
+              ? 'From your suggestions. The endless feed comes with the next server update.'
+              : 'More keep coming as you scroll, tuned by every thumb.',
           textAlign: TextAlign.center,
           style: sans(12, color: Dn.text3),
         ),

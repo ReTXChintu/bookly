@@ -118,13 +118,19 @@ class _AuthorScreenState extends State<AuthorScreen> {
                   children: [
                     const Eyebrow('Author', color: Dn.gold),
                     const SizedBox(height: 6),
-                    Semantics(header: true, child: Text(page.name, style: display(28, color: Dn.text, height: 1.1))),
+                    Semantics(
+                      header: true,
+                      child: Text(page.name, style: display(28, color: Dn.text, height: 1.1)),
+                    ),
                     if (page.years != null) ...[const SizedBox(height: 6), Text(page.years!, style: sans(15, color: Dn.text2))],
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: [Tag(plural(page.works.length, 'book')), if (page.onShelves > 0) Tag('${page.onShelves} on your shelves', background: Dn.goldSoft, color: Dn.gold)],
+                      children: [
+                        Tag(plural(page.works.length, 'book')),
+                        if (page.onShelves > 0) Tag('${page.onShelves} on your shelves', background: Dn.goldSoft, color: Dn.gold),
+                      ],
                     ),
                   ],
                 ),
@@ -154,7 +160,13 @@ class _AuthorScreenState extends State<AuthorScreen> {
               child: Press(
                 onTap: () => setState(() => _wholeBio = !_wholeBio),
                 radius: 10,
-                child: Padding(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2), child: Text(_wholeBio ? 'Show less' : 'Read more', style: sans(14, weight: FontWeight.w700, color: Dn.gold))),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+                  child: Text(
+                    _wholeBio ? 'Show less' : 'Read more',
+                    style: sans(14, weight: FontWeight.w700, color: Dn.gold),
+                  ),
+                ),
               ),
             ),
           if (page.bioSourceUrl != null)
@@ -176,14 +188,19 @@ class _AuthorScreenState extends State<AuthorScreen> {
         const SectionTitle('Books'),
         const SizedBox(height: 6),
         Text(
-          _sort == 'rating' ? 'Highest rated on Open Library first; books with only a few ratings come last.' : 'The ones most Open Library readers have shelved first. English editions only.',
+          _sort == 'rating'
+              ? 'Highest rated on Open Library first; books with only a few ratings come last.'
+              : 'The ones most Open Library readers have shelved first. English editions only.',
           style: sans(13, color: Dn.text3, height: 1.45),
         ),
         const SizedBox(height: 12),
         _SortSwitch(sort: _sort, onSort: _sortBy),
         const SizedBox(height: 6),
         if (_sorting)
-          const Padding(padding: EdgeInsets.all(24), child: Center(child: Spinner()))
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Spinner()),
+          )
         else if (page.works.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -210,7 +227,11 @@ class _SortSwitch extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 48,
     padding: const EdgeInsets.all(3),
-    decoration: BoxDecoration(color: Dn.ink2, borderRadius: BorderRadius.circular(999), border: Border.all(color: Dn.line)),
+    decoration: BoxDecoration(
+      color: Dn.ink2,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: Dn.line),
+    ),
     child: LayoutBuilder(
       builder: (context, box) => Stack(
         children: [
@@ -218,7 +239,10 @@ class _SortSwitch extends StatelessWidget {
             duration: motion(context, 350),
             curve: const Cubic(0.3, 1.25, 0.5, 1),
             alignment: sort == 'readers' ? Alignment.centerLeft : Alignment.centerRight,
-            child: Container(width: box.maxWidth / 2, decoration: BoxDecoration(color: Dn.gold, borderRadius: BorderRadius.circular(999))),
+            child: Container(
+              width: box.maxWidth / 2,
+              decoration: BoxDecoration(color: Dn.gold, borderRadius: BorderRadius.circular(999)),
+            ),
           ),
           Row(
             children: [
@@ -231,7 +255,12 @@ class _SortSwitch extends StatelessWidget {
                       label: label,
                       excludeChildSemantics: true,
                       radius: 999,
-                      child: Center(child: Text(label, style: sans(14, weight: FontWeight.w700, color: sort == value ? Dn.goldInk : Dn.text2))),
+                      child: Center(
+                        child: Text(
+                          label,
+                          style: sans(14, weight: FontWeight.w700, color: sort == value ? Dn.goldInk : Dn.text2),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -254,13 +283,20 @@ class _WorkRow extends StatelessWidget {
     final best = book.best;
     return Press(
       onTap: onTap,
-      label: [book.title, ?book.year, if (best != null) 'rated ${ratingText(best.average)} on ${best.name}', if (work.status != null) shelfNames[work.status] ?? ''].join(', '),
+      label: [
+        book.title,
+        ?book.year,
+        if (best != null) 'rated ${ratingText(best.average)} on ${best.name}',
+        if (work.status != null) shelfNames[work.status] ?? '',
+      ].join(', '),
       excludeChildSemantics: true,
       radius: 12,
       scale: 0.98,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Dn.line))),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Dn.line)),
+        ),
         child: Row(
           children: [
             BookCover.of(book, width: 48, heroTag: 'author-${book.id}'),
@@ -269,19 +305,27 @@ class _WorkRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(17, color: Dn.text, height: 1.2)),
-                  const SizedBox(height: 2),
                   Text(
-                    [?book.year, if (work.readers > 0) '${countText(work.readers)} readers'].join(' · '),
-                    style: sans(13, color: Dn.text2),
+                    book.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: display(17, color: Dn.text, height: 1.2),
                   ),
+                  const SizedBox(height: 2),
+                  Text([?book.year, if (work.readers > 0) '${countText(work.readers)} readers'].join(' · '), style: sans(13, color: Dn.text2)),
                   const SizedBox(height: 5),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (best != null) RatingLine(best, showCount: false) else Text('No ratings yet', style: sans(12, weight: FontWeight.w700, color: Dn.text3)),
+                      if (best != null)
+                        RatingLine(best, showCount: false)
+                      else
+                        Text(
+                          'No ratings yet',
+                          style: sans(12, weight: FontWeight.w700, color: Dn.text3),
+                        ),
                       if (work.status != null) Tag(shelfNames[work.status] ?? work.status!, background: Dn.goldSoft, color: Dn.gold),
                     ],
                   ),
@@ -316,7 +360,10 @@ class _Photo extends StatelessWidget {
         width: 112,
         height: 140,
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: const [Dn.shadow]),
-        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x1AFFFFFF))),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x1AFFFFFF)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: page.photoUrl == null
             ? placeholder

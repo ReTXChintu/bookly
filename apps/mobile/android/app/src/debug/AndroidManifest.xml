@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug builds only: lets the app reach a local dev server over plain http
+         (the emulator sees the computer at http://10.0.2.2:<port>). Release builds keep https only. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

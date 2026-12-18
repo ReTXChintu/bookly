@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#9A4A1C</color>
-    <!-- Behind the app while it starts: the app's own page colour, so there is no white flash. -->
-    <color name="launch_background">#F7F4EE</color>
+    <!-- Behind the app while it starts: the Desert Night ground (the app is dark only), so there is no flash. -->
+    <color name="launch_background">#0B0C16</color>
 </resources>

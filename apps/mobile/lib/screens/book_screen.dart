@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -133,7 +134,7 @@ class _BookScreenState extends State<BookScreen> {
         final at = scope.player.tracks.indexWhere((t) => t.index == trackIndex);
         if (at >= 0) await scope.player.playTrack(at);
       } else {
-        unawaited(scope.player.audio.play());
+        unawaited(scope.player.toggle());
       }
       if (mounted) openPlayer(context);
     } catch (error) {
@@ -144,7 +145,10 @@ class _BookScreenState extends State<BookScreen> {
   Future<void> _read() async {
     final detail = _detail!;
     final stores = Stores.of(context);
-    await Navigator.of(context, rootNavigator: true).push(pageRoute(context, MangaScreen(api: _api, book: detail.book, volume: detail.manga!, manga: stores.manga)));
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(pageRoute(context, MangaScreen(api: _api, book: detail.book, volume: detail.manga!, manga: stores.manga)));
     if (mounted) unawaited(_load());
   }
 
@@ -178,7 +182,12 @@ class _BookScreenState extends State<BookScreen> {
                 children: [
                   BkIcon(_statusIcons[status]!, size: 20, color: status == current ? Dn.gold : Dn.text2),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(_statusLabels[status]!, style: sans(15, weight: FontWeight.w700, color: status == current ? Dn.gold : Dn.text))),
+                  Expanded(
+                    child: Text(
+                      _statusLabels[status]!,
+                      style: sans(15, weight: FontWeight.w700, color: status == current ? Dn.gold : Dn.text),
+                    ),
+                  ),
                   if (status == current) const BkIcon(BkIcons.check, size: 20, color: Dn.gold),
                 ],
               ),
@@ -194,7 +203,10 @@ class _BookScreenState extends State<BookScreen> {
                 children: [
                   const BkIcon(BkIcons.trash, size: 20, color: Dn.danger),
                   const SizedBox(width: 12),
-                  Text('Remove from shelves', style: sans(15, weight: FontWeight.w700, color: Dn.danger)),
+                  Text(
+                    'Remove from shelves',
+                    style: sans(15, weight: FontWeight.w700, color: Dn.danger),
+                  ),
                 ],
               ),
             ),
@@ -238,14 +250,24 @@ class _BookScreenState extends State<BookScreen> {
                 children: [
                   if (book != null) _hero(book, detail),
                   if (detail == null)
-                    _loadError == null ? const _Loading() : Padding(padding: const EdgeInsets.only(top: 24), child: Problem(message: _loadError!, onRetry: _load))
+                    _loadError == null
+                        ? const _Loading()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 24),
+                            child: Problem(message: _loadError!, onRetry: _load),
+                          )
                   else
                     ..._content(detail),
                 ],
               ),
             ),
           ),
-          Positioned(left: 0, right: 0, top: 0, child: _TopBar(scroll: _scroll, title: book?.title ?? '', detail: detail, onRefresh: _load, onRemove: () => _change({'remove': true}))),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: _TopBar(scroll: _scroll, title: book?.title ?? '', detail: detail, onRefresh: _load, onRemove: () => _change({'remove': true})),
+          ),
         ],
       ),
     );
@@ -257,7 +279,8 @@ class _BookScreenState extends State<BookScreen> {
       for (final c in book.categories.take(3)) Tag(c),
       if (book.pageCount != null) Tag('${book.pageCount} pages', background: Dn.ink2, color: Dn.text3),
       if (book.freeEdition) const Tag('Free edition', background: Dn.gold, color: Dn.goldInk),
-      if (detail?.manga != null) Tag(detail!.manga!.rightToLeft ? 'Right to left · ${detail.manga!.pages} pages' : 'Left to right · ${detail.manga!.pages} pages'),
+      if (detail?.manga != null)
+        Tag(detail!.manga!.rightToLeft ? 'Right to left · ${detail.manga!.pages} pages' : 'Left to right · ${detail.manga!.pages} pages'),
       if (detail != null && detail.tracks.isNotEmpty) const Tag('Audiobook', background: Dn.violetSoft, color: Dn.violet),
     ];
     return AnimatedBuilder(
@@ -267,7 +290,10 @@ class _BookScreenState extends State<BookScreen> {
         if (calm(context) || offset == 0) return child!;
         return Opacity(
           opacity: (1 - offset / 380).clamp(0.0, 1.0),
-          child: Transform.translate(offset: Offset(0, offset * 0.35), child: Transform.scale(scale: 1 - offset * 0.0003, alignment: Alignment.topCenter, child: child)),
+          child: Transform.translate(
+            offset: Offset(0, offset * 0.35),
+            child: Transform.scale(scale: 1 - offset * 0.0003, alignment: Alignment.topCenter, child: child),
+          ),
         );
       },
       child: Column(
@@ -279,10 +305,14 @@ class _BookScreenState extends State<BookScreen> {
               alignment: Alignment.topCenter,
               children: [
                 Positioned(
-                  top: -14,
-                  width: 300,
-                  height: 320,
-                  child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, breathe: true)),
+                  top: -70,
+                  width: 400,
+                  height: 400,
+                  child: CoverColor(
+                    url: book.coverUrl,
+                    seed: book.id,
+                    builder: (context, color) => Glow(color: color, opacity: 0.5, breathe: true),
+                  ),
                 ),
                 Rise(child: BookCover.of(book, width: 168, heroTag: widget.heroTag ?? 'book-${book.id}')),
               ],
@@ -293,13 +323,21 @@ class _BookScreenState extends State<BookScreen> {
             index: 1,
             child: Semantics(
               header: true,
-              child: Text(book.title, textAlign: TextAlign.center, style: display(30, color: Dn.text, height: 1.1)),
+              child: Text(
+                book.title,
+                textAlign: TextAlign.center,
+                style: display(30, color: Dn.text, height: 1.1),
+              ),
             ),
           ),
           if (book.subtitle != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(book.subtitle!, textAlign: TextAlign.center, style: sans(14, color: Dn.text2, height: 1.35)),
+              child: Text(
+                book.subtitle!,
+                textAlign: TextAlign.center,
+                style: sans(14, color: Dn.text2, height: 1.35),
+              ),
             ),
           const SizedBox(height: 6),
           Rise(index: 2, child: _byline(book)),
@@ -314,12 +352,19 @@ class _BookScreenState extends State<BookScreen> {
               radius: 10,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                child: Text(detail.series!.line, textAlign: TextAlign.center, style: sans(14, weight: FontWeight.w700, color: Dn.gold)),
+                child: Text(
+                  detail.series!.line,
+                  textAlign: TextAlign.center,
+                  style: sans(14, weight: FontWeight.w700, color: Dn.gold),
+                ),
               ),
             ),
           if (tags.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Rise(index: 2, child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: tags)),
+            Rise(
+              index: 2,
+              child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: tags),
+            ),
           ],
         ],
       ),
@@ -347,7 +392,11 @@ class _BookScreenState extends State<BookScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
                   child: Text(
                     '$name${i < book.authors.length - 1 ? ',' : ''}',
-                    style: sans(14, weight: FontWeight.w600, color: Dn.text2).copyWith(decoration: TextDecoration.underline, decorationColor: Dn.ink3, decorationThickness: 1.5),
+                    style: sans(
+                      14,
+                      weight: FontWeight.w600,
+                      color: Dn.text2,
+                    ).copyWith(decoration: TextDecoration.underline, decorationColor: Dn.ink3, decorationThickness: 1.5),
                   ),
                 ),
               ),
@@ -389,7 +438,7 @@ class _BookScreenState extends State<BookScreen> {
     final resumeAt = detail.tracks.where((t) => t.index == detail.start?.track).firstOrNull;
     final voice = detail.audio.voiceName;
     final player = AppScope.of(context).player;
-    final playingThis = player.book?.id == detail.book.id && player.audio.playing;
+    final playingThis = player.book?.id == detail.book.id && player.isPlaying;
     final statusButton = PillButton(
       label: status == null ? 'Want to read' : _statusLabels[status]!,
       icon: status == null ? BkIcons.plus : _statusIcons[status],
@@ -415,7 +464,10 @@ class _BookScreenState extends State<BookScreen> {
               ),
               const SizedBox(width: 10),
             ] else if (manga != null) ...[
-              Expanded(flex: 6, child: PillButton(label: 'Read', icon: BkIcons.openBook, radius: 999, onTap: _read)),
+              Expanded(
+                flex: 6,
+                child: PillButton(label: 'Read', icon: BkIcons.openBook, radius: 999, onTap: _read),
+              ),
               const SizedBox(width: 10),
             ],
             Expanded(flex: 5, child: statusButton),
@@ -429,7 +481,11 @@ class _BookScreenState extends State<BookScreen> {
           const SizedBox(height: 8),
           Text(
             [
-              if (hasAudio) [resumeAt != null ? 'Continues at ${resumeAt.title}' : 'Starts at ${detail.tracks.first.title}', if (voice != null) 'read by $voice'].join(' · '),
+              if (hasAudio)
+                [
+                  resumeAt != null ? 'Continues at ${resumeAt.title}' : 'Starts at ${detail.tracks.first.title}',
+                  if (voice != null) 'read by $voice',
+                ].join(' · '),
               if (manga != null) manga.page > 1 ? 'Page ${manga.page} of ${manga.pages}' : plural(manga.pages, 'page'),
             ].join('  ·  '),
             textAlign: TextAlign.center,
@@ -444,7 +500,11 @@ class _BookScreenState extends State<BookScreen> {
     final mine = detail.shelf?.myRating ?? 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
-      decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(16), border: Border.all(color: Dn.line)),
+      decoration: BoxDecoration(
+        color: Dn.ink1,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Dn.line),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -468,7 +528,7 @@ class _BookScreenState extends State<BookScreen> {
                       excludeChildSemantics: true,
                       radius: 22,
                       child: SizedBox(
-                        width: 44,
+                        width: 48,
                         height: 48,
                         child: Center(
                           child: TweenAnimationBuilder<double>(
@@ -476,12 +536,7 @@ class _BookScreenState extends State<BookScreen> {
                             duration: motion(context, 250),
                             builder: (context, t, _) => Transform.scale(
                               scale: 1 + 0.15 * math.sin(t * math.pi),
-                              child: BkIcon(
-                                BkIcons.starOutline,
-                                size: 26,
-                                color: Color.lerp(Dn.text3, Dn.gold, t),
-                                fill: t > 0.5 ? Dn.gold : null,
-                              ),
+                              child: BkIcon(BkIcons.starOutline, size: 26, color: Color.lerp(Dn.text3, Dn.gold, t), fill: t > 0.5 ? Dn.gold : null),
                             ),
                           ),
                         ),
@@ -503,7 +558,10 @@ class _BookScreenState extends State<BookScreen> {
         Row(
           children: [
             const Expanded(child: Eyebrow('Highest rating')),
-            Text(best.name, style: sans(12, weight: FontWeight.w700, color: Dn.text2)),
+            Text(
+              best.name,
+              style: sans(12, weight: FontWeight.w700, color: Dn.text2),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -563,11 +621,20 @@ class _BookScreenState extends State<BookScreen> {
                         radius: 16,
                         child: Container(
                           padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(16), border: Border.all(color: Dn.line)),
+                          decoration: BoxDecoration(
+                            color: Dn.ink1,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Dn.line),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(11, weight: FontWeight.w700, color: Dn.text3)),
+                              Text(
+                                s.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: sans(11, weight: FontWeight.w700, color: Dn.text3),
+                              ),
                               const SizedBox(height: 4),
                               Text(ratingText(s.average), style: display(28, color: Dn.text, height: 1)),
                               const SizedBox(height: 8),
@@ -637,7 +704,11 @@ class _BookScreenState extends State<BookScreen> {
           ),
         ),
         if (long) _TextLink(_wholeDescription ? 'Show less' : 'Read the full description', () => setState(() => _wholeDescription = !_wholeDescription)),
-        if (meta.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(meta.join(' · '), style: sans(12, color: Dn.text3, height: 1.4))),
+        if (meta.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(meta.join(' · '), style: sans(12, color: Dn.text3, height: 1.4)),
+          ),
       ],
     );
   }
@@ -683,27 +754,33 @@ class _BookScreenState extends State<BookScreen> {
                   width: 104,
                   child: Press(
                     onTap: member.id == null || member.current ? null : () => _openBook(b, tag),
-                    label: [
-                      if (series.numbered && member.position != null) 'Book ${member.position}',
-                      b.title,
-                      if (mark != null) mark.$1,
-                    ].join(', '),
+                    label: [if (series.numbered && member.position != null) 'Book ${member.position}', b.title, if (mark != null) mark.$1].join(', '),
                     excludeChildSemantics: true,
                     radius: 10,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          decoration: member.next ? BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Dn.gold, width: 2)) : null,
+                          decoration: member.next
+                              ? BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Dn.gold, width: 2),
+                                )
+                              : null,
                           padding: EdgeInsets.all(member.next ? 2 : 0),
-                          child: Opacity(opacity: member.id == null ? 0.7 : 1, child: BookCover.of(b, width: member.next ? 100 : 104, heroTag: tag)),
+                          child: Opacity(
+                            opacity: member.id == null ? 0.7 : 1,
+                            child: BookCover.of(b, width: member.next ? 100 : 104, heroTag: tag),
+                          ),
                         ),
                         const SizedBox(height: 8),
+                        Text(series.numbered && member.position != null ? 'BOOK ${member.position}' : (b.year ?? ''), style: eyebrowStyle()),
                         Text(
-                          series.numbered && member.position != null ? 'BOOK ${member.position}' : (b.year ?? ''),
-                          style: eyebrowStyle(),
+                          b.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3),
                         ),
-                        Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3)),
                         if (mark != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
@@ -734,7 +811,11 @@ class _BookScreenState extends State<BookScreen> {
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
         children: [
           for (final p in paragraphs) ...[
-            if (p.heading != null) Padding(padding: const EdgeInsets.only(top: 10, bottom: 4), child: Eyebrow(p.heading!, color: Dn.gold)),
+            if (p.heading != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: Eyebrow(p.heading!, color: Dn.gold),
+              ),
             Text(p.text, style: serif(16, color: Dn.prose, height: 1.65)),
             const SizedBox(height: 12),
           ],
@@ -768,17 +849,30 @@ class _BookScreenState extends State<BookScreen> {
                     scale: 0.98,
                     child: Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+                      decoration: BoxDecoration(
+                        color: Dn.ink1,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Dn.line),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Eyebrow(p.heading ?? 'Reception', color: Dn.gold),
                           const SizedBox(height: 10),
                           Expanded(
-                            child: Text(p.text, overflow: TextOverflow.fade, style: serif(15, color: Dn.prose, height: 1.65)),
+                            child: Text(
+                              p.text,
+                              overflow: TextOverflow.fade,
+                              style: serif(15, color: Dn.prose, height: 1.65),
+                            ),
                           ),
                           const SizedBox(height: 10),
-                          Text('“${reception.article}”, Wikipedia', maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(11, color: Dn.text3)),
+                          Text(
+                            '“${reception.article}”, Wikipedia',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sans(11, color: Dn.text3),
+                          ),
                         ],
                       ),
                     ),
@@ -808,8 +902,15 @@ class _BookScreenState extends State<BookScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(margin: const EdgeInsets.only(top: 10, right: 10), width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-                    Expanded(child: Text(point, style: serif(16, color: Dn.prose, height: 1.6))),
+                    Container(
+                      margin: const EdgeInsets.only(top: 10, right: 10),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                    ),
+                    Expanded(
+                      child: Text(point, style: serif(16, color: Dn.prose, height: 1.6)),
+                    ),
                   ],
                 ),
               ),
@@ -853,10 +954,19 @@ class _BookScreenState extends State<BookScreen> {
                 children: [
                   const BkIcon(BkIcons.sparkle, size: 18, color: Dn.violet),
                   const SizedBox(width: 8),
-                  Expanded(child: Eyebrow('Digest by Claude · ${digest.sources.isEmpty ? 'reviews on the web' : plural(digest.sources.length, 'source')}', color: Dn.violet)),
+                  Expanded(
+                    child: Eyebrow(
+                      'Digest by Claude · ${digest.sources.isEmpty ? 'reviews on the web' : plural(digest.sources.length, 'source')}',
+                      color: Dn.violet,
+                    ),
+                  ),
                 ],
               ),
-              if (digest.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(digest.summary, style: serif(16, color: Dn.prose, height: 1.6))),
+              if (digest.summary.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(digest.summary, style: serif(16, color: Dn.prose, height: 1.6)),
+                ),
               if (digest.praise.isNotEmpty) points('What readers praise', Dn.gold, digest.praise),
               if (digest.complaints.isNotEmpty) points('What readers criticise', Dn.text3, digest.complaints),
               if (digest.bestFor.isNotEmpty)
@@ -879,7 +989,10 @@ class _BookScreenState extends State<BookScreen> {
                 for (final s in digest.sources) _SourceLink(s.title, s.url, strong: true),
               ],
               const SizedBox(height: 8),
-              Text('Written by Claude from the reviews it found. It can be wrong; open the sources for the full reviews.', style: sans(11, color: Dn.text3, height: 1.4)),
+              Text(
+                'Written by Claude from the reviews it found. It can be wrong; open the sources for the full reviews.',
+                style: sans(11, color: Dn.text3, height: 1.4),
+              ),
             ],
           ),
         ),
@@ -903,7 +1016,11 @@ class _BookScreenState extends State<BookScreen> {
           if (digest == null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('Claude reads the reviews and sums them up. Costs a few cents.', textAlign: TextAlign.center, style: sans(12, color: Dn.text3)),
+              child: Text(
+                'Claude reads the reviews and sums them up. Costs a few cents.',
+                textAlign: TextAlign.center,
+                style: sans(12, color: Dn.text3),
+              ),
             ),
         ],
         if (!detail.digestAvailable && digest == null)
@@ -929,9 +1046,21 @@ class _BookScreenState extends State<BookScreen> {
                     Semantics(
                       label: '${review.rating} out of 5 stars',
                       excludeSemantics: true,
-                      child: Row(children: [for (var n = 1; n <= 5; n++) BkIcon(n <= review.rating! ? BkIcons.star : BkIcons.starOutline, size: 15, color: n <= review.rating! ? Dn.gold : Dn.text3)]),
+                      child: Row(
+                        children: [
+                          for (var n = 1; n <= 5; n++)
+                            BkIcon(n <= review.rating! ? BkIcons.star : BkIcons.starOutline, size: 15, color: n <= review.rating! ? Dn.gold : Dn.text3),
+                        ],
+                      ),
                     ),
-                  if (review.title != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(review.title!, style: sans(15, weight: FontWeight.w700, color: Dn.text))),
+                  if (review.title != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        review.title!,
+                        style: sans(15, weight: FontWeight.w700, color: Dn.text),
+                      ),
+                    ),
                   const SizedBox(height: 6),
                   if (review.spoiler && !_openSpoilers.contains(i))
                     Align(alignment: Alignment.centerLeft, child: _TextLink('Contains spoilers. Show the review', () => setState(() => _openSpoilers.add(i))))
@@ -946,8 +1075,13 @@ class _BookScreenState extends State<BookScreen> {
               ),
             ),
           ),
-        if (more > 0) _TextLink(_allReviews ? 'Show fewer reviews' : 'Show $more more ${more == 1 ? 'review' : 'reviews'}', () => setState(() => _allReviews = !_allReviews)),
-        for (final link in opinions.reviewLinks.isNotEmpty ? opinions.reviewLinks : [if (opinions.reviewsUrl != null) (name: 'Apple Books', url: opinions.reviewsUrl!)])
+        if (more > 0)
+          _TextLink(
+            _allReviews ? 'Show fewer reviews' : 'Show $more more ${more == 1 ? 'review' : 'reviews'}',
+            () => setState(() => _allReviews = !_allReviews),
+          ),
+        for (final link
+            in opinions.reviewLinks.isNotEmpty ? opinions.reviewLinks : [if (opinions.reviewsUrl != null) (name: 'Apple Books', url: opinions.reviewsUrl!)])
           _SourceLink('All reviews on ${link.name}', link.url),
       ],
     );
@@ -986,8 +1120,15 @@ class _BookScreenState extends State<BookScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(review.headline, style: sans(15, weight: FontWeight.w700, color: Dn.text, height: 1.35)),
-                    if (review.summary != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(review.summary!, style: serif(15, color: Dn.prose, height: 1.6))),
+                    Text(
+                      review.headline,
+                      style: sans(15, weight: FontWeight.w700, color: Dn.text, height: 1.35),
+                    ),
+                    if (review.summary != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(review.summary!, style: serif(15, color: Dn.prose, height: 1.6)),
+                      ),
                     const SizedBox(height: 8),
                     Text([review.sourceName, if (review.date != null) shortDate(review.date!)].join(' · '), style: sans(12, color: Dn.text3)),
                   ],
@@ -1015,7 +1156,10 @@ class _BookScreenState extends State<BookScreen> {
                   label: '${thread.title}. Open the thread',
                   excludeChildSemantics: true,
                   radius: 8,
-                  child: Text(thread.title, style: sans(15, weight: FontWeight.w700, color: Dn.text, height: 1.35)),
+                  child: Text(
+                    thread.title,
+                    style: sans(15, weight: FontWeight.w700, color: Dn.text, height: 1.35),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -1031,7 +1175,9 @@ class _BookScreenState extends State<BookScreen> {
                   Container(
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.only(left: 12),
-                    decoration: const BoxDecoration(border: Border(left: BorderSide(color: Dn.violet, width: 2))),
+                    decoration: const BoxDecoration(
+                      border: Border(left: BorderSide(color: Dn.violet, width: 2)),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1060,7 +1206,9 @@ class _BookScreenState extends State<BookScreen> {
               children: [
                 const BkIcon(BkIcons.mic, size: 22, color: Dn.violet),
                 const SizedBox(width: 12),
-                Expanded(child: Text('No audiobook for this book yet. Narrate it from Admin in the Bookly web app.', style: sans(14, color: Dn.text2, height: 1.45))),
+                Expanded(
+                  child: Text('No audiobook for this book yet. Narrate it from Admin in the Bookly web app.', style: sans(14, color: Dn.text2, height: 1.45)),
+                ),
               ],
             ),
           ),
@@ -1090,7 +1238,11 @@ class _BookScreenState extends State<BookScreen> {
             Text(
               tracks.isEmpty
                   ? 'No chapters ready yet'
-                  : [plural(tracks.length, 'track'), 'about ${spokenLength(seconds)}', if (tracks.length < total) '${tracks.length} of $total ready'].join(' · '),
+                  : [
+                      plural(tracks.length, 'track'),
+                      'about ${spokenLength(seconds)}',
+                      if (tracks.length < total) '${tracks.length} of $total ready',
+                    ].join(' · '),
               style: sans(13, color: Dn.text3),
             ),
             if (audio.narrating) ...[
@@ -1110,7 +1262,10 @@ class _BookScreenState extends State<BookScreen> {
                             style: sans(14, weight: FontWeight.w700, color: Dn.text),
                           ),
                         ),
-                        Text('${audio.percent}%', style: sans(13, weight: FontWeight.w800, color: Dn.violet, tabular: true)),
+                        Text(
+                          '${audio.percent}%',
+                          style: sans(13, weight: FontWeight.w800, color: Dn.violet, tabular: true),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -1119,7 +1274,8 @@ class _BookScreenState extends State<BookScreen> {
                     Text(
                       [
                         '${voice ?? 'The narrator'} is recording this book on your server.',
-                        if (audio.minutesLeft != null) 'About ${audio.minutesLeft! >= 90 ? '${(audio.minutesLeft! / 60).round()} hours' : '${audio.minutesLeft} min'} to go.',
+                        if (audio.minutesLeft != null)
+                          'About ${audio.minutesLeft! >= 90 ? '${(audio.minutesLeft! / 60).round()} hours' : '${audio.minutesLeft} min'} to go.',
                         if (tracks.isNotEmpty) 'You can start with the tracks that are ready.',
                       ].join(' '),
                       style: sans(12, color: Dn.text3, height: 1.45),
@@ -1129,7 +1285,10 @@ class _BookScreenState extends State<BookScreen> {
               ),
             ] else if (audio.state == 'failed') ...[
               const SizedBox(height: 12),
-              Panel(border: const Color(0x59FF7A6B), child: Text('Narration stopped: ${audio.error ?? 'unknown error'}', style: sans(14, color: Dn.danger, height: 1.45))),
+              Panel(
+                border: const Color(0x59FF7A6B),
+                child: Text('Narration stopped: ${audio.error ?? 'unknown error'}', style: sans(14, color: Dn.danger, height: 1.45)),
+              ),
             ],
             if (tracks.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -1157,7 +1316,11 @@ class _BookScreenState extends State<BookScreen> {
               ),
               const SizedBox(height: 8),
               Container(
-                decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+                decoration: BoxDecoration(
+                  color: Dn.ink1,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Dn.line),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
@@ -1166,7 +1329,7 @@ class _BookScreenState extends State<BookScreen> {
                         number: n + 1,
                         track: t,
                         current: t.index == current,
-                        playing: t.index == current && player.audio.playing,
+                        playing: t.index == current && player.isPlaying,
                         onPhone: downloads.has(detail.book.id, t.index),
                         onTap: () => _listen(trackIndex: t.index),
                       ),
@@ -1182,9 +1345,16 @@ class _BookScreenState extends State<BookScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(_allTracks ? 'Show fewer' : 'Show all ${tracks.length} tracks', style: sans(13, weight: FontWeight.w700, color: Dn.violet)),
+                              Text(
+                                _allTracks ? 'Show fewer' : 'Show all ${tracks.length} tracks',
+                                style: sans(13, weight: FontWeight.w700, color: Dn.violet),
+                              ),
                               const SizedBox(width: 6),
-                              AnimatedRotation(turns: _allTracks ? 0.5 : 0, duration: motion(context, 300), child: const BkIcon(BkIcons.down, size: 16, color: Dn.violet)),
+                              AnimatedRotation(
+                                turns: _allTracks ? 0.5 : 0,
+                                duration: motion(context, 300),
+                                child: const BkIcon(BkIcons.down, size: 16, color: Dn.violet),
+                              ),
                             ],
                           ),
                         ),
@@ -1223,8 +1393,16 @@ class _BookScreenState extends State<BookScreen> {
                 ),
               Row(
                 children: [
-                  Expanded(child: Text('Progress', style: sans(14, weight: FontWeight.w700, color: Dn.text))),
-                  Text('${(progress * 100).round()}%', style: sans(14, weight: FontWeight.w800, color: Dn.gold, tabular: true)),
+                  Expanded(
+                    child: Text(
+                      'Progress',
+                      style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                    ),
+                  ),
+                  Text(
+                    '${(progress * 100).round()}%',
+                    style: sans(14, weight: FontWeight.w800, color: Dn.gold, tabular: true),
+                  ),
                 ],
               ),
               SliderTheme(
@@ -1245,9 +1423,15 @@ class _BookScreenState extends State<BookScreen> {
                   onChangeEnd: (v) => _change({'progress': (v * 100).round() / 100}),
                 ),
               ),
-              Text(detail.tracks.isEmpty ? 'Drag to set how far you have read.' : 'Follows the audiobook. Drag to set it by hand.', style: sans(12, color: Dn.text3)),
+              Text(
+                detail.tracks.isEmpty ? 'Drag to set how far you have read.' : 'Follows the audiobook. Drag to set it by hand.',
+                style: sans(12, color: Dn.text3),
+              ),
               const SizedBox(height: 16),
-              Text('Notes', style: sans(14, weight: FontWeight.w700, color: Dn.text)),
+              Text(
+                'Notes',
+                style: sans(14, weight: FontWeight.w700, color: Dn.text),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _notes,
@@ -1255,7 +1439,10 @@ class _BookScreenState extends State<BookScreen> {
                 maxLines: 8,
                 textCapitalization: TextCapitalization.sentences,
                 style: serif(16, color: Dn.text, height: 1.5),
-                decoration: InputDecoration(hintText: 'What you want to remember about this book', hintStyle: serif(16, color: Dn.text3, height: 1.5)),
+                decoration: InputDecoration(
+                  hintText: 'What you want to remember about this book',
+                  hintStyle: serif(16, color: Dn.text3, height: 1.5),
+                ),
               ),
               AnimatedSize(
                 duration: motion(context, 250),
@@ -1296,7 +1483,13 @@ class _BookScreenState extends State<BookScreen> {
                   separatorBuilder: (_, _) => const SizedBox(width: 14),
                   itemBuilder: (_, _) => const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [Skeleton(width: 104, height: 156, radius: 10), SizedBox(height: 10), Skeleton(width: 90, height: 12), SizedBox(height: 6), Skeleton(width: 60, height: 10)],
+                    children: [
+                      Skeleton(width: 104, height: 156, radius: 10),
+                      SizedBox(height: 10),
+                      Skeleton(width: 90, height: 12),
+                      SizedBox(height: 6),
+                      Skeleton(width: 60, height: 10),
+                    ],
                   ),
                 )
               : ListView.separated(
@@ -1325,17 +1518,26 @@ class _BookScreenState extends State<BookScreen> {
                                 clipBehavior: Clip.none,
                                 children: [
                                   Positioned(
-                                    left: 6,
-                                    top: 20,
-                                    width: 92,
-                                    height: 120,
-                                    child: CoverColor(url: b.coverUrl, seed: b.id, builder: (context, c) => Glow(color: c, opacity: 0.5)),
+                                    left: -14,
+                                    top: 4,
+                                    width: 132,
+                                    height: 180,
+                                    child: CoverColor(
+                                      url: b.coverUrl,
+                                      seed: b.id,
+                                      builder: (context, c) => Glow(color: c, opacity: 0.5),
+                                    ),
                                   ),
                                   BookCover.of(b, width: 104, heroTag: tag),
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3)),
+                              Text(
+                                b.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: sans(13, weight: FontWeight.w700, color: Dn.text, height: 1.3),
+                              ),
                               Text(
                                 best == null ? b.authorLine : '★ ${ratingText(best.average)} · ${best.name}',
                                 maxLines: 1,
@@ -1373,12 +1575,12 @@ class _TopBar extends StatelessWidget {
         final offset = scroll.hasClients ? scroll.offset : 0.0;
         final solid = offset > 40;
         final titled = offset > 300;
-        return AnimatedContainer(
+        final bar = AnimatedContainer(
           duration: motion(context, 300),
           padding: EdgeInsets.fromLTRB(8, top, 8, 0),
           height: top + 56,
           decoration: BoxDecoration(
-            color: solid ? const Color(0xF00B0C16) : const Color(0x000B0C16),
+            color: solid ? const Color(0xE60B0C16) : const Color(0x000B0C16),
             border: Border(bottom: BorderSide(color: solid ? Dn.line : Colors.transparent)),
           ),
           child: Row(
@@ -1392,7 +1594,12 @@ class _TopBar extends StatelessWidget {
                   child: AnimatedSlide(
                     offset: titled ? Offset.zero : const Offset(0, 0.4),
                     duration: motion(context, 300),
-                    child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17, color: Dn.text)),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: display(17, color: Dn.text),
+                    ),
                   ),
                 ),
               ),
@@ -1410,12 +1617,22 @@ class _TopBar extends StatelessWidget {
                   onSelected: (action) => action == 'remove' ? onRemove() : onRefresh(),
                   itemBuilder: (context) => [
                     const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
-                    if (detail!.shelf != null) PopupMenuItem(value: 'remove', child: Text('Remove from shelves', style: sans(15, color: Dn.danger))),
+                    if (detail!.shelf != null)
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Text('Remove from shelves', style: sans(15, color: Dn.danger)),
+                      ),
                   ],
                 ),
             ],
           ),
         );
+        // Once the page has scrolled under it, the bar frosts what passes beneath.
+        return solid
+            ? ClipRect(
+                child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: bar),
+              )
+            : bar;
       },
     );
   }
@@ -1430,13 +1647,27 @@ class _Loading extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(children: [Expanded(child: Skeleton(height: 52, radius: 26, widthFactor: 1)), SizedBox(width: 10), Expanded(child: Skeleton(height: 52, radius: 26, widthFactor: 1))]),
+        Row(
+          children: [
+            Expanded(child: Skeleton(height: 52, radius: 26, widthFactor: 1)),
+            SizedBox(width: 10),
+            Expanded(child: Skeleton(height: 52, radius: 26, widthFactor: 1)),
+          ],
+        ),
         SizedBox(height: 14),
         Skeleton(height: 52, radius: 16, widthFactor: 1),
         SizedBox(height: 30),
         Skeleton(height: 20, widthFactor: 0.4),
         SizedBox(height: 14),
-        Row(children: [Expanded(child: Skeleton(height: 96, radius: 16, widthFactor: 1)), SizedBox(width: 8), Expanded(child: Skeleton(height: 96, radius: 16, widthFactor: 1)), SizedBox(width: 8), Expanded(child: Skeleton(height: 96, radius: 16, widthFactor: 1))]),
+        Row(
+          children: [
+            Expanded(child: Skeleton(height: 96, radius: 16, widthFactor: 1)),
+            SizedBox(width: 8),
+            Expanded(child: Skeleton(height: 96, radius: 16, widthFactor: 1)),
+            SizedBox(width: 8),
+            Expanded(child: Skeleton(height: 96, radius: 16, widthFactor: 1)),
+          ],
+        ),
         SizedBox(height: 30),
         Skeleton(height: 14, widthFactor: 0.95),
         SizedBox(height: 10),
@@ -1485,7 +1716,10 @@ class _TextLink extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-          child: Text(label, style: sans(14, weight: FontWeight.w700, color: Dn.gold)),
+          child: Text(
+            label,
+            style: sans(14, weight: FontWeight.w700, color: Dn.gold),
+          ),
         ),
       ),
     ),
@@ -1510,7 +1744,12 @@ class _SourceLink extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Flexible(child: Text(label, style: sans(13, weight: strong ? FontWeight.w700 : FontWeight.w600, color: strong ? Dn.gold : Dn.text3, height: 1.35))),
+            Flexible(
+              child: Text(
+                label,
+                style: sans(13, weight: strong ? FontWeight.w700 : FontWeight.w600, color: strong ? Dn.gold : Dn.text3, height: 1.35),
+              ),
+            ),
             const SizedBox(width: 6),
             BkIcon(BkIcons.external, size: 14, color: strong ? Dn.gold : Dn.text3),
           ],
@@ -1545,7 +1784,11 @@ class _DownloadRow extends StatelessWidget {
         : 'Listen without a connection';
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-      decoration: BoxDecoration(color: Dn.ink1, borderRadius: BorderRadius.circular(16), border: Border.all(color: Dn.line)),
+      decoration: BoxDecoration(
+        color: Dn.ink1,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Dn.line),
+      ),
       child: Row(
         children: [
           SizedBox(
@@ -1566,10 +1809,17 @@ class _DownloadRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Download for offline', style: sans(14, weight: FontWeight.w700, color: Dn.text)),
+                Text(
+                  'Download for offline',
+                  style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                ),
                 AnimatedSwitcher(
                   duration: motion(context, 250),
-                  child: Text(sub, key: ValueKey(sub), style: sans(12, color: whole && !busy ? Dn.ok : Dn.text3, tabular: true)),
+                  child: Text(
+                    sub,
+                    key: ValueKey(sub),
+                    style: sans(12, color: whole && !busy ? Dn.ok : Dn.text3, tabular: true),
+                  ),
                 ),
               ],
             ),
@@ -1620,7 +1870,16 @@ class _Ring extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(4);
-    canvas.drawArc(rect, 0, math.pi * 2, false, Paint()..color = Dn.ink3..style = PaintingStyle.stroke..strokeWidth = 3);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = Dn.ink3
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
     if (value <= 0) return;
     canvas.drawArc(
       rect,
@@ -1669,19 +1928,30 @@ class _TrackRow extends StatelessWidget {
           children: [
             SizedBox(
               width: 28,
-              child: Text('$number'.padLeft(2, '0'), style: sans(12, weight: FontWeight.w700, color: current ? Dn.violet : Dn.text3, tabular: true)),
+              child: Text(
+                '$number'.padLeft(2, '0'),
+                style: sans(12, weight: FontWeight.w700, color: current ? Dn.violet : Dn.text3, tabular: true),
+              ),
             ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(14, weight: FontWeight.w700, color: current ? Dn.violet : Dn.text)),
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sans(14, weight: FontWeight.w700, color: current ? Dn.violet : Dn.text),
+                  ),
                   Text(tag, style: sans(11, color: current || onPhone ? Dn.violet : Dn.text3)),
                 ],
               ),
             ),
             if (playing) ...[const EqBars(), const SizedBox(width: 10)],
-            Text(clock(Duration(seconds: track.seconds.round())), style: sans(12, color: Dn.text3, tabular: true)),
+            Text(
+              clock(Duration(seconds: track.seconds.round())),
+              style: sans(12, color: Dn.text3, tabular: true),
+            ),
           ],
         ),
       ),

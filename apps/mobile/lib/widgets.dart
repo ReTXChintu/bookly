@@ -18,7 +18,17 @@ export 'theme.dart';
 /// Without a picture it is a typographic cover: the title in Fraunces on a block of colour.
 /// With [heroTag], it flies between screens.
 class BookCover extends StatelessWidget {
-  const BookCover({super.key, required this.url, required this.title, this.author, required this.width, this.radius, this.heroTag, this.shadow = true, this.seed});
+  const BookCover({
+    super.key,
+    required this.url,
+    required this.title,
+    this.author,
+    required this.width,
+    this.radius,
+    this.heroTag,
+    this.shadow = true,
+    this.seed,
+  });
   final String? url;
   final String title;
   final String? author;
@@ -31,7 +41,17 @@ class BookCover extends StatelessWidget {
   final String? seed;
 
   BookCover.of(Book book, {Key? key, required double width, double? radius, Object? heroTag, bool shadow = true})
-    : this(key: key, url: book.coverUrl, title: book.title, author: book.authors.firstOrNull, width: width, radius: radius, heroTag: heroTag, shadow: shadow, seed: book.id);
+    : this(
+        key: key,
+        url: book.coverUrl,
+        title: book.title,
+        author: book.authors.firstOrNull,
+        width: width,
+        radius: radius,
+        heroTag: heroTag,
+        shadow: shadow,
+        seed: book.id,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -63,11 +83,7 @@ class BookCover extends StatelessWidget {
     Widget cover = Container(
       width: fill ? null : width,
       height: height,
-      decoration: BoxDecoration(
-        color: Dn.ink2,
-        borderRadius: BorderRadius.circular(r),
-        boxShadow: shadow ? const [Dn.shadow] : null,
-      ),
+      decoration: BoxDecoration(color: Dn.ink2, borderRadius: BorderRadius.circular(r), boxShadow: shadow ? const [Dn.shadow] : null),
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(r),
         border: Border.all(color: const Color(0x1AFFFFFF)),
@@ -113,7 +129,12 @@ class _Typographic extends StatelessWidget {
           ),
           if (author != null && !small) ...[
             SizedBox(height: w * 0.05),
-            Text(author!, maxLines: 2, overflow: TextOverflow.ellipsis, style: sans((w * 0.075).clamp(7, 12), weight: FontWeight.w600, color: Dn.text2)),
+            Text(
+              author!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: sans((w * 0.075).clamp(7, 12), weight: FontWeight.w600, color: Dn.text2),
+            ),
           ],
         ],
       ),
@@ -158,13 +179,25 @@ class RatingLine extends StatelessWidget {
             children: [
               BkIcon(BkIcons.star, size: size + 1, color: Dn.gold),
               const SizedBox(width: 4),
-              Text(ratingText(r.average), style: sans(size, weight: FontWeight.w800, color: Dn.gold, tabular: true)),
+              Text(
+                ratingText(r.average),
+                style: sans(size, weight: FontWeight.w800, color: Dn.gold, tabular: true),
+              ),
               Flexible(
-                child: Text(' · ${r.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(size, weight: FontWeight.w600, color: color)),
+                child: Text(
+                  ' · ${r.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(size, weight: FontWeight.w600, color: color),
+                ),
               ),
             ],
           ),
-          if (count != null) Text(count, style: sans(size, weight: FontWeight.w500, color: Dn.text3)),
+          if (count != null)
+            Text(
+              count,
+              style: sans(size, weight: FontWeight.w500, color: Dn.text3),
+            ),
         ],
       ),
     );
@@ -192,11 +225,25 @@ class RatingStack extends StatelessWidget {
               children: [
                 const BkIcon(BkIcons.star, size: 12, color: Dn.gold),
                 const SizedBox(width: 4),
-                Text(ratingText(r.average), style: sans(12, weight: FontWeight.w800, color: Dn.gold, tabular: true)),
-                if (r.few) ...[const SizedBox(width: 4), Text('(few)', style: sans(11, weight: FontWeight.w600, color: Dn.text3))],
+                Text(
+                  ratingText(r.average),
+                  style: sans(12, weight: FontWeight.w800, color: Dn.gold, tabular: true),
+                ),
+                if (r.few) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '(few)',
+                    style: sans(11, weight: FontWeight.w600, color: Dn.text3),
+                  ),
+                ],
               ],
             ),
-            Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(11, weight: FontWeight.w600, color: Dn.text3)),
+            Text(
+              r.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: sans(11, weight: FontWeight.w600, color: Dn.text3),
+            ),
           ],
         ),
       ),
@@ -232,7 +279,10 @@ class SectionTitle extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
       Expanded(
-        child: Semantics(header: true, child: Text(title, style: display(size, color: Dn.text, height: 1.15))),
+        child: Semantics(
+          header: true,
+          child: Text(title, style: display(size, color: Dn.text, height: 1.15)),
+        ),
       ),
       if (trailing != null) ...[const SizedBox(width: 12), trailing!],
     ],
@@ -242,12 +292,23 @@ class SectionTitle extends StatelessWidget {
 /// The grey count or note at the right of a section title.
 Widget trailingNote(String text, {Color color = Dn.text3}) => Padding(
   padding: const EdgeInsets.only(bottom: 2),
-  child: Text(text, style: sans(12, weight: FontWeight.w700, color: color)),
+  child: Text(
+    text,
+    style: sans(12, weight: FontWeight.w700, color: color),
+  ),
 );
 
 /// A raised card: ink-1, a hairline border, 20 px corners.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = 20, this.color = Dn.ink1, this.border = Dn.line, this.clip = false});
+  const Panel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 20,
+    this.color = Dn.ink1,
+    this.border = Dn.line,
+    this.clip = false,
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
@@ -319,7 +380,11 @@ class PillButton extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: sans(fontSize ?? (height >= 50 ? 15 : 14), weight: kind == PillKind.ghost || kind == PillKind.quiet ? FontWeight.w700 : FontWeight.w800, color: ink),
+            style: sans(
+              fontSize ?? (height >= 50 ? 15 : 14),
+              weight: kind == PillKind.ghost || kind == PillKind.quiet ? FontWeight.w700 : FontWeight.w800,
+              color: ink,
+            ),
           ),
         ),
       ],
@@ -353,7 +418,17 @@ class PillButton extends StatelessWidget {
 
 /// A round button holding one icon, at least 48 dp, with what it does for screen readers.
 class RoundButton extends StatelessWidget {
-  const RoundButton(this.icon, {super.key, required this.label, required this.onTap, this.size = 48, this.iconSize = 22, this.color = Dn.text2, this.background, this.fill});
+  const RoundButton(
+    this.icon, {
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.size = 48,
+    this.iconSize = 22,
+    this.color = Dn.text2,
+    this.background,
+    this.fill,
+  });
   final BkIcons icon;
   final String label;
   final VoidCallback? onTap;
@@ -396,10 +471,17 @@ class Tag extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (dot != null) ...[
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 5),
         ],
-        Text(label, style: sans(12, weight: FontWeight.w700, color: color)),
+        Text(
+          label,
+          style: sans(12, weight: FontWeight.w700, color: color),
+        ),
       ],
     ),
   );
@@ -418,7 +500,11 @@ class Problem extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message, textAlign: TextAlign.center, style: sans(15, color: Dn.text2, height: 1.5)),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: sans(15, color: Dn.text2, height: 1.5),
+          ),
           if (onRetry != null) ...[const SizedBox(height: 16), PillButton(label: 'Try again', kind: PillKind.gold, height: 48, expand: false, onTap: onRetry)],
         ],
       ),
@@ -437,8 +523,19 @@ class EmptyNote extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 32),
     child: Column(
       children: [
-        Text(title, textAlign: TextAlign.center, style: display(20, color: Dn.text)),
-        if (message != null) ...[const SizedBox(height: 6), Text(message!, textAlign: TextAlign.center, style: sans(13, color: Dn.text3, height: 1.45))],
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: display(20, color: Dn.text),
+        ),
+        if (message != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: sans(13, color: Dn.text3, height: 1.45),
+          ),
+        ],
       ],
     ),
   );
@@ -451,7 +548,11 @@ class Spinner extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CircularProgressIndicator(strokeWidth: 2.5, color: color));
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CircularProgressIndicator(strokeWidth: 2.5, color: color),
+  );
 }
 
 // --- routes and sheets -------------------------------------------------------------------------
@@ -492,7 +593,10 @@ Route<T> slideUpRoute<T>(BuildContext context, Widget page) {
     transitionsBuilder: (context, animation, secondary, child) {
       if (still) return child;
       return SlideTransition(
-        position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: animation, curve: easeOut, reverseCurve: const Cubic(0.4, 0, 1, 1))),
+        position: Tween(
+          begin: const Offset(0, 1),
+          end: Offset.zero,
+        ).animate(CurvedAnimation(parent: animation, curve: easeOut, reverseCurve: const Cubic(0.4, 0, 1, 1))),
         child: child,
       );
     },
@@ -538,8 +642,15 @@ Future<T?> showDnSheet<T>(BuildContext context, {required String title, String? 
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Semantics(header: true, child: Text(title, style: display(20, color: Dn.text))),
-                        if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(subtitle, style: sans(12, color: Dn.text3, height: 1.4))),
+                        Semantics(
+                          header: true,
+                          child: Text(title, style: display(20, color: Dn.text)),
+                        ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(subtitle, style: sans(12, color: Dn.text3, height: 1.4)),
+                          ),
                       ],
                     ),
                   ),
@@ -660,12 +771,19 @@ class _Toast extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(width: 8, height: 8, decoration: const BoxDecoration(color: Dn.gold, shape: BoxShape.circle)),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(color: Dn.gold, shape: BoxShape.circle),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(toast.message, style: sans(13, weight: FontWeight.w600, color: Dn.text, height: 1.35)),
+                child: Text(
+                  toast.message,
+                  style: sans(13, weight: FontWeight.w600, color: Dn.text, height: 1.35),
+                ),
               ),
             ),
             if (toast.undo != null)
@@ -678,10 +796,13 @@ class _Toast extends StatelessWidget {
                 label: 'Undo',
                 excludeChildSemantics: true,
                 child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   alignment: Alignment.center,
-                  child: Text('Undo', style: sans(13, weight: FontWeight.w800, color: Dn.gold)),
+                  child: Text(
+                    'Undo',
+                    style: sans(13, weight: FontWeight.w800, color: Dn.gold),
+                  ),
                 ),
               ),
           ],

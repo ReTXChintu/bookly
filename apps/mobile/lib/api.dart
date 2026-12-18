@@ -362,10 +362,7 @@ class Bestseller {
 
 /// A comment quoted from a Reddit thread.
 class RedditQuote {
-  RedditQuote.fromJson(Map<String, dynamic> j)
-    : author = j['author'] as String? ?? '',
-      text = j['text'] as String,
-      score = (j['score'] as num?)?.toInt() ?? 0;
+  RedditQuote.fromJson(Map<String, dynamic> j) : author = j['author'] as String? ?? '', text = j['text'] as String, score = (j['score'] as num?)?.toInt() ?? 0;
 
   final String author;
   final String text;
@@ -397,9 +394,7 @@ class Reception {
   Reception.fromJson(Map<String, dynamic> j)
     : article = j['article'] as String,
       url = j['url'] as String,
-      paragraphs = [
-        for (final p in j['paragraphs'] as List) (heading: (p as Map<String, dynamic>)['heading'] as String?, text: p['text'] as String),
-      ];
+      paragraphs = [for (final p in j['paragraphs'] as List) (heading: (p as Map<String, dynamic>)['heading'] as String?, text: p['text'] as String)];
 
   final String article;
   final String url;
@@ -413,9 +408,7 @@ class Opinions {
       reviews = [for (final r in j['reviews'] as List? ?? []) ReaderReview.fromJson(r as Map<String, dynamic>)],
       reception = j['reception'] == null ? null : Reception.fromJson(j['reception'] as Map<String, dynamic>),
       reviewsUrl = j['reviewsUrl'] as String?,
-      reviewLinks = [
-        for (final l in j['reviewLinks'] as List? ?? []) (name: (l as Map<String, dynamic>)['name'] as String, url: l['url'] as String),
-      ],
+      reviewLinks = [for (final l in j['reviewLinks'] as List? ?? []) (name: (l as Map<String, dynamic>)['name'] as String, url: l['url'] as String)],
       critics = [for (final c in j['critics'] as List? ?? []) CriticReview.fromJson(c as Map<String, dynamic>)],
       bestseller = j['bestseller'] == null ? null : Bestseller.fromJson(j['bestseller'] as Map<String, dynamic>),
       discussions = [for (final d in j['discussions'] as List? ?? []) Discussion.fromJson(d as Map<String, dynamic>)],
@@ -575,10 +568,7 @@ class BookDetail {
 
 /// One of an author's books, with how many Open Library readers shelved it and the owner's shelf.
 class AuthorWork {
-  AuthorWork.fromJson(Map<String, dynamic> j)
-    : book = Book.fromJson(j),
-      readers = (j['readers'] as num? ?? 0).toInt(),
-      status = j['status'] as String?;
+  AuthorWork.fromJson(Map<String, dynamic> j) : book = Book.fromJson(j), readers = (j['readers'] as num? ?? 0).toInt(), status = j['status'] as String?;
 
   final Book book;
   final int readers;
@@ -782,11 +772,13 @@ class Api {
 
   /// Trades the one-use code from a Google sign-in (bookly://auth?code=...) for a sign-in token.
   static Future<String> googleCode(String baseUrl, String code) async {
-    final data = _json(await _send(
-      () => http
-          .post(Uri.parse('$baseUrl/api/v1/auth/google'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'code': code}))
-          .timeout(_quick),
-    ));
+    final data = _json(
+      await _send(
+        () => http
+            .post(Uri.parse('$baseUrl/api/v1/auth/google'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'code': code}))
+            .timeout(_quick),
+      ),
+    );
     final token = data['token'];
     if (token is! String) throw ApiException('Google sign-in did not finish. Try again.');
     return token;

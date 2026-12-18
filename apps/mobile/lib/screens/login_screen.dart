@@ -101,9 +101,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 28),
-                      Rise(index: 1, child: Semantics(header: true, child: Text('Bookly', style: display(44, color: Dn.text, height: 1.05)))),
+                      Rise(
+                        index: 1,
+                        child: Semantics(
+                          header: true,
+                          child: Text('Bookly', style: display(44, color: Dn.text, height: 1.05)),
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Rise(index: 2, child: Text('Find a book, see what readers think of it, and have it read to you.', style: sans(16, color: Dn.text2, height: 1.5))),
+                      Rise(
+                        index: 2,
+                        child: Text('Find a book, see what readers think of it, and have it read to you.', style: sans(16, color: Dn.text2, height: 1.5)),
+                      ),
                       SizedBox(height: media.size.height > 700 ? 48 : 32),
                       Rise(
                         index: 3,
@@ -121,7 +130,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Row(
                           children: [
                             const Expanded(child: Divider(color: Dn.line)),
-                            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or your password', style: sans(13, color: Dn.text3))),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text('or your password', style: sans(13, color: Dn.text3)),
+                            ),
                             const Expanded(child: Divider(color: Dn.line)),
                           ],
                         ),
@@ -132,7 +144,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text('Password', style: sans(14, weight: FontWeight.w700, color: Dn.text)),
+                            Text(
+                              'Password',
+                              style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                            ),
                             const SizedBox(height: 8),
                             TextField(
                               controller: _password,

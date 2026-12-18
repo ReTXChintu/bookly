@@ -32,15 +32,31 @@ class FakeFeed implements FeedSource {
   ];
 
   static const _genres = [
-    'Fantasy', 'Science fiction', 'Mystery', 'Thriller', 'Romance', 'Horror', 'Classics', 'Self-help', 'Philosophy', 'Biography',
-    'Psychology', 'Spirituality', 'Historical fiction', 'Young adult', 'Mythology',
+    'Fantasy',
+    'Science fiction',
+    'Mystery',
+    'Thriller',
+    'Romance',
+    'Horror',
+    'Classics',
+    'Self-help',
+    'Philosophy',
+    'Biography',
+    'Psychology',
+    'Spirituality',
+    'Historical fiction',
+    'Young adult',
+    'Mythology',
   ];
 
   final Map<String, String> _votes = {};
 
   @override
   Future<FeedGenres> genres() async {
-    final liked = <String>[for (final b in _books) if (_votes['fake-${b.$3}'] == 'up') b.$4];
+    final liked = <String>[
+      for (final b in _books)
+        if (_votes['fake-${b.$3}'] == 'up') b.$4,
+    ];
     return FeedGenres(_genres, liked.toSet().take(3).toList());
   }
 

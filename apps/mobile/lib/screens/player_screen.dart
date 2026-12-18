@@ -184,7 +184,10 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
     final sentence = text.sentences[math.max(0, index)];
     final paragraph = _paragraphKeys[sentence.paragraph].currentContext?.findRenderObject();
     if (paragraph is! RenderParagraph || !paragraph.attached || !paragraph.hasSize) return null;
-    final boxes = paragraph.getBoxesForSelection(TextSelection(baseOffset: sentence.from, extentOffset: sentence.to), boxHeightStyle: ui.BoxHeightStyle.max);
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: sentence.from, extentOffset: sentence.to),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
     final top = boxes.isEmpty ? 0.0 : boxes.map((b) => b.top).reduce(math.min);
     return paragraph.localToGlobal(Offset(0, top), ancestor: view).dy;
   }
@@ -272,16 +275,31 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
           final color = Color.lerp(_comingInk, heading ? Dn.violet : _spokenInk, t)!;
           bands.add(_Band(s.from, s.to, Dn.violetSoft.withValues(alpha: Dn.violetSoft.a * t)));
           if (word != null && word.from >= s.from && word.to <= s.to && !heading) {
-            spans.add(TextSpan(text: paragraph.text.substring(s.from, word.from), style: TextStyle(color: color)));
+            spans.add(
+              TextSpan(
+                text: paragraph.text.substring(s.from, word.from),
+                style: TextStyle(color: color),
+              ),
+            );
             spans.add(
               TextSpan(
                 text: paragraph.text.substring(word.from, word.to),
                 style: const TextStyle(color: Colors.white, decoration: TextDecoration.underline, decorationColor: Dn.gold, decorationThickness: 2.2),
               ),
             );
-            spans.add(TextSpan(text: paragraph.text.substring(word.to, s.to), style: TextStyle(color: color)));
+            spans.add(
+              TextSpan(
+                text: paragraph.text.substring(word.to, s.to),
+                style: TextStyle(color: color),
+              ),
+            );
           } else {
-            spans.add(TextSpan(text: cased(paragraph.text.substring(s.from, s.to)), style: TextStyle(color: color)));
+            spans.add(
+              TextSpan(
+                text: cased(paragraph.text.substring(s.from, s.to)),
+                style: TextStyle(color: color),
+              ),
+            );
           }
         } else {
           final Color color;
@@ -291,14 +309,23 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
           } else {
             color = i < active ? _readInk : _comingInk;
           }
-          spans.add(TextSpan(text: cased(paragraph.text.substring(s.from, s.to)), style: TextStyle(color: color)));
+          spans.add(
+            TextSpan(
+              text: cased(paragraph.text.substring(s.from, s.to)),
+              style: TextStyle(color: color),
+            ),
+          );
         }
         cursor = s.to;
       }
       if (cursor < paragraph.text.length) spans.add(TextSpan(text: cased(paragraph.text.substring(cursor))));
       return CustomPaint(
         painter: bands.isEmpty ? null : _BandPainter(key, bands),
-        child: Text.rich(TextSpan(children: spans), key: key, style: style),
+        child: Text.rich(
+          TextSpan(children: spans),
+          key: key,
+          style: style,
+        ),
       );
     }
 
@@ -336,11 +363,20 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
           padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Skeleton(height: 16, widthFactor: 0.9), SizedBox(height: 12), Skeleton(height: 16, widthFactor: 0.76), SizedBox(height: 12), Skeleton(height: 16, widthFactor: 0.84)],
+            children: [
+              Skeleton(height: 16, widthFactor: 0.9),
+              SizedBox(height: 12),
+              Skeleton(height: 16, widthFactor: 0.76),
+              SizedBox(height: 12),
+              Skeleton(height: 16, widthFactor: 0.84),
+            ],
           ),
         );
       }
-      return Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 0), child: Text(note, style: sans(13, color: Dn.text2, height: 1.5)));
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        child: Text(note, style: sans(13, color: Dn.text2, height: 1.5)),
+      );
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
@@ -375,7 +411,7 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
           itemBuilder: (_, i) {
             final track = tracks[i];
             final on = i == (_player.audio.currentIndex ?? 0);
-            final playing = on && _player.audio.playing;
+            final playing = on && _player.isPlaying;
             final tag = on ? (playing ? 'Playing' : 'Paused') : (downloads.has(bookId, track.index) ? 'On this phone' : 'Narrated');
             return SheetRow(
               on: on,
@@ -387,18 +423,32 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
               },
               child: Row(
                 children: [
-                  SizedBox(width: 28, child: Text('${i + 1}'.padLeft(2, '0'), style: sans(12, weight: FontWeight.w700, color: on ? Dn.violet : Dn.text3, tabular: true))),
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${i + 1}'.padLeft(2, '0'),
+                      style: sans(12, weight: FontWeight.w700, color: on ? Dn.violet : Dn.text3, tabular: true),
+                    ),
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(14, weight: FontWeight.w700, color: on ? Dn.violet : Dn.text)),
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: sans(14, weight: FontWeight.w700, color: on ? Dn.violet : Dn.text),
+                        ),
                         Text(tag, style: sans(11, color: on ? Dn.violet : Dn.text3)),
                       ],
                     ),
                   ),
                   if (playing) ...[const EqBars(), const SizedBox(width: 10)],
-                  Text(clock(Duration(seconds: track.seconds.round())), style: sans(12, color: Dn.text3, tabular: true)),
+                  Text(
+                    clock(Duration(seconds: track.seconds.round())),
+                    style: sans(12, color: Dn.text3, tabular: true),
+                  ),
                 ],
               ),
             );
@@ -434,7 +484,10 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(option.label, style: sans(15, weight: FontWeight.w700, color: _player.sleep == option ? Dn.violet : Dn.text)),
+                      child: Text(
+                        option.label,
+                        style: sans(15, weight: FontWeight.w700, color: _player.sleep == option ? Dn.violet : Dn.text),
+                      ),
                     ),
                     if (_player.sleep == option) const BkIcon(BkIcons.check, size: 20, color: Dn.violet),
                   ],
@@ -538,8 +591,13 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
         body: SafeArea(
           child: Column(
             children: [
-              Align(alignment: Alignment.centerLeft, child: RoundButton(BkIcons.down, label: 'Close player', onTap: () => Navigator.of(context).maybePop())),
-              const Expanded(child: Center(child: EmptyNote('Nothing is playing', message: 'Open a book with an audiobook and press Listen.'))),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: RoundButton(BkIcons.down, label: 'Close player', onTap: () => Navigator.of(context).maybePop()),
+              ),
+              const Expanded(
+                child: Center(child: EmptyNote('Nothing is playing', message: 'Open a book with an audiobook and press Listen.')),
+              ),
             ],
           ),
         ),
@@ -547,7 +605,7 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
     }
     final audio = _player.audio;
     final track = _player.currentTrack;
-    final playing = audio.playing;
+    final playing = _player.isPlaying;
     final media = MediaQuery.of(context);
     final small = media.size.height < 700;
     final coverW = _expanded ? 56.0 : (small ? 120.0 : 156.0);
@@ -564,7 +622,11 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
               left: media.size.width / 2 - 210,
               width: 420,
               height: 440,
-              child: CoverColor(url: book.coverUrl, seed: book.id, builder: (context, color) => Glow(color: color, opacity: 0.5, breathe: true)),
+              child: CoverColor(
+                url: book.coverUrl,
+                seed: book.id,
+                builder: (context, color) => Glow(color: color, opacity: 0.5, breathe: true),
+              ),
             ),
             SafeArea(
               child: Column(
@@ -575,15 +637,19 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
                     curve: easeOut,
                     width: coverW,
                     height: coverW * 1.5,
-                    child: FittedBox(
-                      child: BookCover.of(book, width: 156, radius: 12),
-                    ),
+                    child: FittedBox(child: BookCover.of(book, width: 156, radius: 12)),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
                     child: Column(
                       children: [
-                        Text(track?.title ?? book.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(24, color: Dn.text, height: 1.15)),
+                        Text(
+                          track?.title ?? book.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: display(24, color: Dn.text, height: 1.15),
+                        ),
                         const SizedBox(height: 4),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -603,7 +669,11 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
                     ),
                   ),
                   Expanded(child: _panel()),
-                  _Scrubber(audio: audio, fallback: Duration(milliseconds: ((track?.seconds ?? 0) * 1000).round()), onSeek: () => _following ? null : _follow()),
+                  _Scrubber(
+                    audio: audio,
+                    fallback: Duration(milliseconds: ((track?.seconds ?? 0) * 1000).round()),
+                    onSeek: () => _following ? null : _follow(),
+                  ),
                   _controls(playing),
                   _chips(),
                 ],
@@ -630,7 +700,12 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ExcludeSemantics(
-                  child: Container(width: 38, height: 4, margin: const EdgeInsets.only(bottom: 8), decoration: BoxDecoration(color: const Color(0x4DF4EFE6), borderRadius: BorderRadius.circular(4))),
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(color: const Color(0x4DF4EFE6), borderRadius: BorderRadius.circular(4)),
+                  ),
                 ),
                 Eyebrow('Now playing · ${book.title}', color: Dn.text2),
               ],
@@ -644,7 +719,11 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
 
   Widget _panel() => Container(
     margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-    decoration: BoxDecoration(color: const Color(0xDB121422), borderRadius: BorderRadius.circular(20), border: Border.all(color: Dn.line)),
+    decoration: BoxDecoration(
+      color: const Color(0xDB121422),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Dn.line),
+    ),
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
@@ -659,7 +738,16 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
                 tooltip: 'Text size',
                 excludeChildSemantics: true,
                 radius: 12,
-                child: SizedBox(width: 48, height: 44, child: Center(child: Text('Aa', style: serif(18, weight: FontWeight.w500, color: Dn.text2)))),
+                child: SizedBox(
+                  width: 48,
+                  height: 44,
+                  child: Center(
+                    child: Text(
+                      'Aa',
+                      style: serif(18, weight: FontWeight.w500, color: Dn.text2),
+                    ),
+                  ),
+                ),
               ),
               Semantics(
                 toggled: _expanded,
@@ -677,7 +765,12 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
                     width: 48,
                     height: 44,
                     child: Center(
-                      child: AnimatedRotation(turns: _expanded ? 0.5 : 0, duration: motion(context, 400), curve: easeOut, child: const BkIcon(BkIcons.up, size: 20, color: Dn.text2)),
+                      child: AnimatedRotation(
+                        turns: _expanded ? 0.5 : 0,
+                        duration: motion(context, 400),
+                        curve: easeOut,
+                        child: const BkIcon(BkIcons.up, size: 20, color: Dn.text2),
+                      ),
                     ),
                   ),
                 ),
@@ -717,7 +810,7 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
   );
 
   Widget _controls(bool playing) => SizedBox(
-    height: 96,
+    height: 112,
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -734,7 +827,7 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
         ),
         const SizedBox(width: 30),
         Press(
-          onTap: () => playing ? _player.audio.pause() : _player.audio.play(),
+          onTap: _player.toggle,
           label: playing ? 'Pause' : 'Play',
           excludeChildSemantics: true,
           radius: 38,
@@ -776,7 +869,15 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
 
   Widget _chips() {
     final sleep = _player.sleep;
-    Widget chip({required String label, required String semantic, BkIcons? icon, required VoidCallback onTap, VoidCallback? onLongPress, bool on = false, int flex = 10}) => Expanded(
+    Widget chip({
+      required String label,
+      required String semantic,
+      BkIcons? icon,
+      required VoidCallback onTap,
+      VoidCallback? onLongPress,
+      bool on = false,
+      int flex = 10,
+    }) => Expanded(
       flex: flex,
       child: Press(
         onTap: onTap,
@@ -787,12 +888,23 @@ class _PlayerScreenState extends State<PlayerScreen> with SingleTickerProviderSt
         child: AnimatedContainer(
           duration: motion(context, 250),
           height: 48,
-          decoration: BoxDecoration(color: on ? Dn.violetSoft : Dn.ink2, borderRadius: BorderRadius.circular(999), border: Border.all(color: Dn.line)),
+          decoration: BoxDecoration(
+            color: on ? Dn.violetSoft : Dn.ink2,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Dn.line),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[BkIcon(icon, size: 17, color: on ? Dn.violet : Dn.text), const SizedBox(width: 6)],
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w800, color: on ? Dn.violet : Dn.text))),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: sans(13, weight: FontWeight.w800, color: on ? Dn.violet : Dn.text),
+                ),
+              ),
             ],
           ),
         ),
@@ -880,7 +992,10 @@ class _BandPainter extends CustomPainter {
     final render = paragraph.currentContext?.findRenderObject();
     if (render is! RenderParagraph || !render.hasSize) return;
     for (final band in bands) {
-      final boxes = render.getBoxesForSelection(TextSelection(baseOffset: band.from, extentOffset: band.to), boxHeightStyle: ui.BoxHeightStyle.max);
+      final boxes = render.getBoxesForSelection(
+        TextSelection(baseOffset: band.from, extentOffset: band.to),
+        boxHeightStyle: ui.BoxHeightStyle.max,
+      );
       final lines = <Rect>[];
       for (final box in boxes) {
         final rect = box.toRect();
@@ -894,7 +1009,11 @@ class _BandPainter extends CustomPainter {
       }
       var shape = Path();
       for (final line in lines) {
-        shape = Path.combine(PathOperation.union, shape, Path()..addRRect(RRect.fromRectAndRadius(line.inflate(3).deflateVertical(2), const Radius.circular(6))));
+        shape = Path.combine(
+          PathOperation.union,
+          shape,
+          Path()..addRRect(RRect.fromRectAndRadius(line.inflate(3).deflateVertical(2), const Radius.circular(6))),
+        );
       }
       canvas.drawPath(shape, Paint()..color = band.color);
     }

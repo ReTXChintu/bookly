@@ -121,7 +121,10 @@ class _HomeShellState extends State<HomeShell> {
                 children: [
                   Positioned.fill(
                     child: MediaQuery(
-                      data: media.copyWith(padding: media.padding.copyWith(bottom: inset), viewPadding: media.viewPadding.copyWith(bottom: inset)),
+                      data: media.copyWith(
+                        padding: media.padding.copyWith(bottom: inset),
+                        viewPadding: media.viewPadding.copyWith(bottom: inset),
+                      ),
                       child: IndexedStack(
                         index: _tab,
                         children: [
@@ -142,12 +145,20 @@ class _HomeShellState extends State<HomeShell> {
                       switchInCurve: easeOut,
                       transitionBuilder: (child, animation) => FadeTransition(
                         opacity: animation,
-                        child: SlideTransition(position: Tween(begin: const Offset(0, 0.45), end: Offset.zero).animate(animation), child: child),
+                        child: SlideTransition(
+                          position: Tween(begin: const Offset(0, 0.45), end: Offset.zero).animate(animation),
+                          child: child,
+                        ),
                       ),
                       child: mini ? MiniPlayer(player: player, key: const ValueKey('mini')) : const SizedBox.shrink(),
                     ),
                   ),
-                  Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(selected: _tab, onSelected: _go)),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _TabBar(selected: _tab, onSelected: _go),
+                  ),
                 ],
               );
             },
@@ -209,7 +220,11 @@ class _TabBar extends StatelessWidget {
                             ),
                             Positioned(
                               top: 8,
-                              child: Container(width: 58, height: 30, decoration: BoxDecoration(color: Dn.goldSoft, borderRadius: BorderRadius.circular(999))),
+                              child: Container(
+                                width: 58,
+                                height: 30,
+                                decoration: BoxDecoration(color: Dn.goldSoft, borderRadius: BorderRadius.circular(999)),
+                              ),
                             ),
                           ],
                         ),
@@ -238,7 +253,10 @@ class _TabBar extends StatelessWidget {
                                           children: [
                                             BkIcon(icon, size: 22, color: color),
                                             const SizedBox(height: 3),
-                                            Text(label, style: sans(11, weight: FontWeight.w700, color: color)),
+                                            Text(
+                                              label,
+                                              style: sans(11, weight: FontWeight.w700, color: color),
+                                            ),
                                           ],
                                         ),
                                       ),
@@ -270,7 +288,7 @@ class MiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final book = player.book!;
     final track = player.currentTrack;
-    final playing = player.audio.playing;
+    final playing = player.isPlaying;
     return Container(
       height: _miniHeight,
       decoration: BoxDecoration(
@@ -296,7 +314,11 @@ class MiniPlayer extends StatelessWidget {
                 final value = total.inMilliseconds == 0 ? 0.0 : (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
                 return Align(
                   alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(widthFactor: value, heightFactor: 1, child: const ColoredBox(color: Dn.violet)),
+                  child: FractionallySizedBox(
+                    widthFactor: value,
+                    heightFactor: 1,
+                    child: const ColoredBox(color: Dn.violet),
+                  ),
                 );
               },
             ),
@@ -321,7 +343,12 @@ class MiniPlayer extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(track?.title ?? book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, weight: FontWeight.w700, color: Dn.text)),
+                              Text(
+                                track?.title ?? book.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: sans(13, weight: FontWeight.w700, color: Dn.text),
+                              ),
                               const SizedBox(height: 2),
                               Row(
                                 children: [
@@ -344,13 +371,7 @@ class MiniPlayer extends StatelessWidget {
                   ),
                 ),
               ),
-              RoundButton(
-                playing ? BkIcons.pause : BkIcons.play,
-                label: playing ? 'Pause' : 'Play',
-                color: Dn.text,
-                iconSize: 24,
-                onTap: () => playing ? player.audio.pause() : player.audio.play(),
-              ),
+              RoundButton(playing ? BkIcons.pause : BkIcons.play, label: playing ? 'Pause' : 'Play', color: Dn.text, iconSize: 24, onTap: player.toggle),
               const SizedBox(width: 6),
             ],
           ),

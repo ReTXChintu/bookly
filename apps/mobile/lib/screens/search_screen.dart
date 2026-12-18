@@ -136,9 +136,17 @@ class _SearchScreenState extends State<SearchScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.paddingOf(context).bottom + 16),
             children: [
-              Rise(child: Semantics(header: true, child: Text('Search', style: display(32, color: Dn.text)))),
+              Rise(
+                child: Semantics(
+                  header: true,
+                  child: Text('Search', style: display(32, color: Dn.text)),
+                ),
+              ),
               const SizedBox(height: 4),
-              Rise(index: 1, child: Text('Reviews and ratings from every source, in one place.', style: sans(14, color: Dn.text2))),
+              Rise(
+                index: 1,
+                child: Text('Reviews and ratings from every source, in one place.', style: sans(14, color: Dn.text2)),
+              ),
               const SizedBox(height: 16),
               Rise(
                 index: 2,
@@ -184,7 +192,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Rise(
                 index: 3,
                 child: SizedBox(
-                  height: 40,
+                  height: 48,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
@@ -195,12 +203,20 @@ class _SearchScreenState extends State<SearchScreen> {
                       label: 'Search for ${suggestions[i]}',
                       excludeChildSemantics: true,
                       radius: 999,
-                      child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: Dn.ink3, borderRadius: BorderRadius.circular(999)),
-                        child: Text(suggestions[i], style: sans(13, weight: FontWeight.w600, color: Dn.text2)),
+                      child: SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: Dn.ink3, borderRadius: BorderRadius.circular(999)),
+                            child: Text(
+                              suggestions[i],
+                              style: sans(13, weight: FontWeight.w600, color: Dn.text2),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -211,12 +227,22 @@ class _SearchScreenState extends State<SearchScreen> {
                 const Eyebrow('Searching Google Books and Open Library'),
                 for (var i = 0; i < 5; i++) _SkeletonRow(index: i),
               ] else if (_error != null)
-                Padding(padding: const EdgeInsets.only(top: 16), child: Problem(message: '$_error', onRetry: _search))
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Problem(message: '$_error', onRetry: _search),
+                )
               else if (result == null)
-                const EmptyNote('Find your next book', message: 'Type a title, an author or an ISBN. Each result shows its highest rating and where it comes from.')
+                const EmptyNote(
+                  'Find your next book',
+                  message: 'Type a title, an author or an ISBN. Each result shows its highest rating and where it comes from.',
+                )
               else ...[
                 Eyebrow(result.books.isEmpty ? 'No books found' : '${plural(result.books.length, 'result')} for “$_asked”'),
-                for (final notice in result.notices) Padding(padding: const EdgeInsets.only(top: 6), child: Text(notice, style: sans(12, color: Dn.text3, height: 1.4))),
+                for (final notice in result.notices)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(notice, style: sans(12, color: Dn.text3, height: 1.4)),
+                  ),
                 if (result.books.isEmpty) EmptyNote('Nothing matches “$_asked”', message: 'Try a shorter word, or an author’s surname.'),
                 for (final (i, book) in result.books.indexed)
                   Rise(
@@ -240,7 +266,9 @@ class _SkeletonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 12),
-    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Dn.line))),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: Dn.line)),
+    ),
     child: Row(
       children: [
         const Skeleton(width: 48, height: 72, radius: 6),
@@ -275,13 +303,22 @@ class _ResultRow extends StatelessWidget {
     final tag = 'search-${book.id}';
     return Press(
       onTap: () => openBook(context, book, heroTag: tag),
-      label: [book.title, book.authorLine, ?book.year, if (best != null) 'rated ${ratingText(best.average)} on ${best.name}', if (status != null) shelfNames[status]!, if (book.freeEdition) 'free edition'].join(', '),
+      label: [
+        book.title,
+        book.authorLine,
+        ?book.year,
+        if (best != null) 'rated ${ratingText(best.average)} on ${best.name}',
+        if (status != null) shelfNames[status]!,
+        if (book.freeEdition) 'free edition',
+      ].join(', '),
       excludeChildSemantics: true,
       radius: 12,
       scale: 0.98,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Dn.line))),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Dn.line)),
+        ),
         child: Row(
           children: [
             BookCover.of(book, width: 48, heroTag: tag),
@@ -290,16 +327,32 @@ class _ResultRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(17, color: Dn.text, height: 1.2)),
+                  Text(
+                    book.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: display(17, color: Dn.text, height: 1.2),
+                  ),
                   const SizedBox(height: 2),
-                  Text([book.authorLine, ?book.year].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: sans(13, color: Dn.text2)),
+                  Text(
+                    [book.authorLine, ?book.year].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sans(13, color: Dn.text2),
+                  ),
                   const SizedBox(height: 5),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (best != null) RatingLine(best, showCount: false) else Text(status == null ? 'No ratings yet' : shelfNames[status]!, style: sans(12, weight: FontWeight.w700, color: Dn.text3)),
+                      if (best != null)
+                        RatingLine(best, showCount: false)
+                      else
+                        Text(
+                          status == null ? 'No ratings yet' : shelfNames[status]!,
+                          style: sans(12, weight: FontWeight.w700, color: Dn.text3),
+                        ),
                       if (best != null && best.few) Text('(few ratings)', style: sans(12, color: Dn.text3)),
                       if (best != null && status != null) Tag(shelfNames[status]!, background: Dn.ink2),
                       if (book.freeEdition) const Tag('Free edition', background: Dn.gold, color: Dn.goldInk),
