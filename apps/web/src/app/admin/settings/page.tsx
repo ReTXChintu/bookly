@@ -30,17 +30,68 @@ const SYNC_MESSAGES: Record<string, string> = {
   failed: "The sync with Google Play Books failed. The reason is in the list below.",
 };
 
-/** One secret setting with its own Save button; an empty field keeps the stored value. */
-function KeyField({ name, label, hint, stored, placeholder }: { name: string; label: string; hint: string; stored: boolean; placeholder?: string }) {
+/** Whether a key is set, at a glance. */
+function SavedPill({ stored }: { stored: boolean }) {
+  return stored ? (
+    <span className="pill pill-ok">
+      <Icon name="check" size={14} />
+      Saved
+    </span>
+  ) : (
+    <span className="pill">Not set</span>
+  );
+}
+
+/** The last characters of a saved secret, enough to tell which key it is without showing it. */
+function ending(key: string): string | undefined {
+  const value = getSetting(key);
+  return value ? value.slice(-4) : undefined;
+}
+
+/** "Saved." or "Removed." beside the field that was just changed. */
+function JustChanged({ change }: { change?: "saved" | "removed" }) {
+  if (!change) return null;
+  return (
+    <p className="notice" role="status">
+      {change === "saved" ? "Saved." : "Removed."}
+    </p>
+  );
+}
+
+/**
+ * One secret setting with its own buttons. A saved key shows as saved, with its last four
+ * characters; typing a new one replaces it, and Remove deletes it.
+ */
+function KeyField({ name, label, hint, placeholder, change }: { name: string; label: string; hint: string; placeholder?: string; change?: "saved" | "removed" }) {
+  const tail = ending(name);
   return (
     <form action={saveSettingsAction} className="flex flex-col gap-1.5">
-      <label htmlFor={name} className="label">{label}</label>
-      <div className="flex gap-2.5">
-        <PasswordInput id={name} name={name} mono autoComplete="off" placeholder={placeholder} aria-describedby={`${name}-hint`} />
-        <SubmitButton className="btn btn-lg" pendingLabel="Saving…">Save</SubmitButton>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={name} className="label">{label}</label>
+        <SavedPill stored={Boolean(tail)} />
       </div>
+      <div className="flex flex-wrap gap-2.5">
+        <PasswordInput
+          id={name}
+          name={name}
+          mono
+          autoComplete="off"
+          placeholder={tail ? `Saved, ends in …${tail}` : placeholder}
+          aria-describedby={`${name}-hint`}
+          className="scroll-mt-28"
+        />
+        <SubmitButton name="intent" value="save" className="btn btn-lg" pendingLabel="Saving…">
+          {tail ? "Replace" : "Save"}
+        </SubmitButton>
+        {tail ? (
+          <SubmitButton name="remove" value={name} formNoValidate className="btn btn-lg btn-danger" pendingLabel="Removing…" aria-label={`Remove ${label}`}>
+            Remove
+          </SubmitButton>
+        ) : null}
+      </div>
+      <JustChanged change={change} />
       <span id={`${name}-hint`} className="hint">
-        {hint} {stored ? "A key is saved; leave the field empty to keep it." : "No key saved yet."}
+        {hint} {tail ? "To change it, type the new key and press Replace." : ""}
       </span>
     </form>
   );
@@ -61,6 +112,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
   const playError = PLAY_ERRORS[one("play") ?? ""];
   const syncCode = one("sync") ?? "";
   const narrationProblem = pumpProblem();
+  const savedNow = new Set((one("saved") ?? "").split(","));
+  const change = (key: string) => (savedNow.has(key) ? "saved" : one("removed") === key ? "removed" : undefined);
 
   return (
     <div className="flex flex-col gap-6">
@@ -68,7 +121,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
         <h1 className="title-screen">Settings</h1>
         <span className="text-[15px] leading-normal text-muted">Play Books sync, the narration computer, keys and your password. Running {APP_VERSION === "dev" ? "a development build" : `v${APP_VERSION}`}{apkReady ? <>; <a href="/Bookly.apk" className="link">get the Android app</a></> : null}.</span>
       </div>
-      {one("saved") ? <p className="notice" role="status">Settings saved.</p> : null}
 
       <div className="flex flex-wrap items-stretch gap-5">
         {/* Google Play Books */}
@@ -162,12 +214,28 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
                   <input id="google_client_id" name="google_client_id" defaultValue={getSetting("google_client_id") ?? ""} className="field font-mono text-sm md:text-sm" autoComplete="off" />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="google_client_secret" className="label">Client secret</label>
-                  <PasswordInput id="google_client_secret" name="google_client_secret" mono autoComplete="off" aria-describedby="google_client_secret-hint" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="google_client_secret" className="label">Client secret</label>
+                    <SavedPill stored={Boolean(ending("google_client_secret"))} />
+                  </div>
+                  <PasswordInput
+                    id="google_client_secret"
+                    name="google_client_secret"
+                    mono
+                    autoComplete="off"
+                    placeholder={ending("google_client_secret") ? `Saved, ends in …${ending("google_client_secret")}` : undefined}
+                    aria-describedby="google_client_secret-hint"
+                  />
                   <span id="google_client_secret-hint" className="hint">
-                    {getSetting("google_client_secret") ? "A secret is saved; leave the field empty to keep it." : "No secret saved yet."}
+                    {ending("google_client_secret") ? "To change it, type the new secret and press Save." : "No secret saved yet."}
                   </span>
                 </div>
+                <JustChanged change={change("google_client_id") ?? change("google_client_secret")} />
+                {configured ? (
+                  <p className="notice" role="status">
+                    The client is saved, but Google is not connected yet. Press <strong>Connect Google account</strong> and allow access to finish.
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <SubmitButton className="btn btn-lg" pendingLabel="Saving…">Save</SubmitButton>
                   {configured ? (
@@ -185,18 +253,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
           {narrationProblem ? (
             <p className="notice notice-danger" role="alert">Could not reach the narration computer: {narrationProblem}</p>
           ) : null}
-        <form action={saveSettingsAction} className="flex flex-wrap items-end gap-2.5">
-          <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
-            <label htmlFor="tts_host" className="label">SSH host name</label>
-            <input id="tts_host" name="tts_host" defaultValue={getSetting("tts_host") ?? "mac-mini"} className="field" autoComplete="off" />
-          </div>
-          <SubmitButton className="btn btn-lg" pendingLabel="Saving…">Save</SubmitButton>
-          <span className="hint basis-full">
-            Books are narrated on that computer over SSH, one at a time. Sentence timings are saved with the audio, so read-along works as soon as a
-            chapter is ready. If this server cannot reach it, enter <code>laptop</code>: uploaded books then wait until you run{" "}
-            <code>pnpm narrate</code> on your own computer, which narrates them on the Mac and brings the audio here.
-          </span>
-        </form>
+          <form action={saveSettingsAction} className="flex flex-wrap items-end gap-2.5">
+            <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+              <label htmlFor="tts_host" className="label">SSH host name</label>
+              <input id="tts_host" name="tts_host" defaultValue={getSetting("tts_host") ?? "mac-mini"} className="field" autoComplete="off" />
+            </div>
+            <SubmitButton className="btn btn-lg" pendingLabel="Saving…">Save</SubmitButton>
+            <div className="basis-full">
+              <JustChanged change={change("tts_host")} />
+            </div>
+            <span className="hint basis-full">
+              Books are narrated on that computer over SSH, one at a time. Sentence timings are saved with the audio, so read-along works as soon as a
+              chapter is ready. If this server cannot reach it, enter <code>laptop</code>: uploaded books then wait until you run{" "}
+              <code>pnpm narrate</code> on your own computer, which narrates them on the Mac and brings the audio here.
+            </span>
+          </form>
         </section>
       </div>
 
@@ -209,40 +280,40 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
           </div>
           <KeyField
             name="google_api_key"
+            change={change("google_api_key")}
             label="Google Books API key"
             hint="Optional. Search works without it, but Google limits anonymous use; a key from the same Cloud project raises the limit."
-            stored={Boolean(getSetting("google_api_key"))}
           />
           <KeyField
             name="anthropic_api_key"
+            change={change("anthropic_api_key")}
             label="Claude API key for the review digest"
             hint={claudeConfigured() ? "Used when a digest is written or refreshed. Each one costs a few cents." : "Add a key to get a summary of each book’s reviews. Each one costs a few cents."}
-            stored={Boolean(getSetting("anthropic_api_key"))}
             placeholder="sk-ant-…"
           />
           <KeyField
             name="hardcover_token"
+            change={change("hardcover_token")}
             label="Hardcover API token"
             hint="Adds Hardcover’s rating and reader reviews. On hardcover.app, Settings, Hardcover API, New API key, with read:catalog, read:library:public and read:users."
-            stored={Boolean(getSetting("hardcover_token"))}
           />
           <KeyField
             name="nyt_api_key"
+            change={change("nyt_api_key")}
             label="New York Times API key"
             hint="Adds the Times’s reviews and best-seller weeks. A free Books API key from developer.nytimes.com; the Times has closed sign-ups and plans to switch keys off on 4 Jan 2027."
-            stored={Boolean(getSetting("nyt_api_key"))}
           />
           <KeyField
             name="reddit_client_id"
+            change={change("reddit_client_id")}
             label="Reddit app client ID"
             hint="Adds Reddit threads about the book. Make a “script” app at reddit.com/prefs/apps; Reddit now reviews new API requests first."
-            stored={Boolean(getSetting("reddit_client_id"))}
           />
           <KeyField
             name="reddit_client_secret"
+            change={change("reddit_client_secret")}
             label="Reddit app secret"
             hint="The secret shown under the same Reddit app. Both are needed."
-            stored={Boolean(getSetting("reddit_client_secret"))}
           />
         </section>
 

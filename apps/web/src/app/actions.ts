@@ -121,18 +121,29 @@ export async function digestAction(bookId: string): Promise<{ error?: string }> 
 
 // --- admin -----------------------------------------------------------------
 
-/** Saves the fields that were filled in; an empty secret field keeps the stored value. */
+/**
+ * Saves the fields that were filled in; an empty secret field keeps the stored value. A "remove"
+ * button deletes its key instead. Settings is told which keys changed, to confirm them in place.
+ */
 export async function saveSettingsAction(form: FormData): Promise<void> {
   await requireUser();
   // A book's opinions record which review keys they were gathered with, so a changed key refetches them on the next visit.
   const keys = ["google_client_id", "google_client_secret", "google_api_key", "anthropic_api_key", "tts_host", "nyt_api_key", "hardcover_token", "reddit_client_id", "reddit_client_secret"];
+  const remove = text(form, "remove");
+  if (keys.includes(remove)) {
+    deleteSetting(remove);
+    redirect(`/admin/settings?removed=${remove}#${remove}`);
+  }
+  const saved: string[] = [];
   for (const key of keys) {
     if (!form.has(key)) continue;
     const value = text(form, key).trim();
-    if (value) setSetting(key, value);
-    else if (form.has(`clear_${key}`)) deleteSetting(key);
+    if (value) {
+      setSetting(key, value);
+      saved.push(key);
+    }
   }
-  redirect("/admin/settings?saved=1");
+  redirect(saved.length ? `/admin/settings?saved=${saved.join(",")}#${saved[0]}` : "/admin/settings");
 }
 
 /** From the shelves (`back` is "/") it stays there; from Settings it reports how the sync went. */
