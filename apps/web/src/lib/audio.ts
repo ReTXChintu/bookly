@@ -210,6 +210,15 @@ export async function deleteAudio(bookId: string): Promise<void> {
   fs.rmSync(epubPath(bookId), { force: true });
 }
 
+/** Remove a book's narrated audio but keep its EPUB, so it can be narrated again without a new upload. */
+export async function removeAudio(bookId: string): Promise<void> {
+  const job = jobRow(bookId);
+  if (job?.state === "running") await stopRemote(bookId);
+  if (!narratedFromLaptop()) await ssh(`rm -rf ${remoteDir(bookId)}`).catch(() => undefined); // best effort; the Mac may be off
+  removeLocalAudio(bookId);
+  db().prepare("DELETE FROM audio_jobs WHERE book_id = ?").run(bookId);
+}
+
 async function start(job: JobRow): Promise<void> {
   const dir = remoteDir(job.book_id);
   // A resumed job (it has a manifest) keeps its folder, so the chapters already narrated are reused.

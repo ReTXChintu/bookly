@@ -4,11 +4,18 @@ import { loadBook } from "@/lib/books";
 import { isDirection, MAX_UPLOAD_BYTES, removeVolume, saveVolume } from "@/lib/manga";
 import { here } from "@/lib/origin";
 
-/** The Manga card's forms on a book's page: upload a volume (CBZ or image EPUB), or remove it. */
+/**
+ * Upload a book's manga volume (CBZ or image EPUB), or remove it. A plain form is sent back to the
+ * book in the Library; the studio (`respond` set to "json") gets `{ ok, result }`.
+ */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/books/[id]/manga">) {
-  if (!(await isSignedIn())) return NextResponse.redirect(here(request, "/login"), 303);
   const { id } = await ctx.params;
-  const back = (result: string) => NextResponse.redirect(here(request, `/admin/books/${encodeURIComponent(id)}?manga=${result}#manga`), 303);
+  const wantsJson = request.nextUrl.searchParams.get("respond") === "json";
+  const back = (result: string) =>
+    wantsJson
+      ? NextResponse.json({ ok: result === "saved" || result === "removed", result })
+      : NextResponse.redirect(here(request, `/admin/library?book=${encodeURIComponent(id)}&manga=${result}`), 303);
+  if (!(await isSignedIn())) return wantsJson ? NextResponse.json({ ok: false, result: "signin" }, { status: 401 }) : NextResponse.redirect(here(request, "/login"), 303);
   if (!(await loadBook(id))) return new Response("No such book", { status: 404 });
 
   // Refuse an oversized upload before reading it into memory. The form adds a little to the file's size.
