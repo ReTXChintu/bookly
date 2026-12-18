@@ -9,7 +9,9 @@
     "lint": "pnpm --filter web lint",
     "release": "release-it",
     "mobile:analyze": "cd apps/mobile && flutter analyze",
-    "narrate": "node scripts/narrate.mjs"
+    "narrate": "node scripts/narrate.mjs",
+    "narrator:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/narrator-app/install.ps1",
+    "narrator:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/narrator-app/install.ps1 -Uninstall"
   },
   "packageManager": "pnpm@12.16.1",
   "devDependencies": {

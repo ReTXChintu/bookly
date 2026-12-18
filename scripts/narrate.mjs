@@ -54,16 +54,18 @@ const safeId = (id) => {
 };
 
 async function ssh(host, command, input) {
-  const child = run("ssh", [...SSH, host, command], { maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60_000 });
-  if (input !== undefined) {
-    child.child.stdin.end(input);
-  }
+  const child = run("ssh", [...SSH, host, command], { maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60_000, windowsHide: true });
+  // Always close ssh's input: run without a console (Bookly Narrator, the tray app), Windows' ssh
+  // otherwise waits for more input after the command has finished.
+  child.child.stdin.end(input ?? "");
   return (await child).stdout;
 }
 
 /** Copy between the two machines through this one (scp -3). */
 async function copy(from, to) {
-  await run("scp", [...SSH, "-3", "-q", from, to], { timeout: 30 * 60_000 });
+  const child = run("scp", [...SSH, "-3", "-q", from, to], { timeout: 30 * 60_000, windowsHide: true });
+  child.child.stdin.end(); // as in ssh(): without a console, scp would wait for input that never comes
+  await child;
 }
 
 /**
@@ -243,6 +245,9 @@ async function stopAbandoned() {
 
 async function main() {
   log(`Server ${SERVER.replace(/@.*/, "@…")}, narrating on ${NARRATOR}${WATCH ? ", watching for new uploads" : ""}`);
+  // Tell the studio every minute that this computer is still relaying, also during a long copy or
+  // narration (otherwise it only hears from us between books and shows the relay as off).
+  if (WATCH) setInterval(() => void checkIn().catch(() => undefined), 60_000).unref();
   const mode = await serverDb(`return db.prepare("SELECT value FROM settings WHERE key = 'tts_host'").get()?.value ?? null;`);
   if (mode !== "laptop") {
     console.error(`The server's narration host is "${mode ?? "mac-mini"}", not "laptop". Set it to laptop in Admin first, so the server stops trying to narrate by itself.`);
