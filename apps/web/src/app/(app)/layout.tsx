@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { logoutAction } from "@/app/actions";
-import { Icon } from "@/components/Icon";
 import { HeaderSearch, HeaderSearchFallback, MainNav } from "@/components/MainNav";
+import { PlayerProvider } from "@/components/reader/AudioProvider";
+import { Glyph } from "@/components/reader/Glyph";
+import { ListeningPill, MiniPlayer, type LastListened } from "@/components/reader/NowPlaying";
+import { ToastProvider } from "@/components/reader/Toaster";
 import { listJobs, listTracks, startPoint } from "@/lib/audio";
 import { requireUser } from "@/lib/auth";
+import { loadBookCover } from "@/lib/reader";
 
-/** The audiobook that was listened to last, for the "carry on" button in the header. */
-function lastListened(): { bookId: string; title: string; chapter: string } | undefined {
-  let latest: { bookId: string; title: string; chapter: string; at: string } | undefined;
+/** The audiobook that was listened to last, for the "Carry on listening" pill in the header. */
+function lastListened(): LastListened | undefined {
+  let latest: (LastListened & { at: string }) | undefined;
   for (const job of listJobs()) {
     if (job.tracksReady === 0) continue;
     const point = startPoint(job.bookId);
@@ -16,53 +20,54 @@ function lastListened(): { bookId: string; title: string; chapter: string } | un
     const chapter = listTracks(job.bookId).find((track) => track.index === point.track)?.title;
     if (chapter) latest = { bookId: job.bookId, title: job.title, chapter, at: point.updatedAt };
   }
-  return latest;
+  return latest ? { bookId: latest.bookId, title: latest.title, chapter: latest.chapter, coverUrl: loadBookCover(latest.bookId) } : undefined;
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await requireUser();
   const listening = lastListened();
   return (
-    <>
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-border bg-surface px-4 py-3.5 md:px-8">
-        <Link href="/" className="flex items-center gap-2 font-reading text-2xl font-semibold text-foreground">
-          <Icon name="logo" size={26} className="text-accent" />
-          Bookly
-        </Link>
-        <div className="max-md:order-3">
-          <MainNav />
-        </div>
-        <div className="min-w-0 max-md:order-5 max-md:basis-full md:flex-[1_1_320px]">
-          <Suspense fallback={<HeaderSearchFallback />}>
-            <HeaderSearch />
-          </Suspense>
-        </div>
-        {listening ? (
-          <Link
-            href={`/listen/${listening.bookId}`}
-            aria-label={`Open the player: ${listening.title}, ${listening.chapter}`}
-            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-full border border-border bg-background py-1 pr-3.5 pl-1.5 transition hover:border-control max-md:order-2 max-md:ml-auto max-md:flex-1 md:max-w-[280px]"
-          >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-contrast">
-              <Icon name="play" size={16} />
-            </span>
-            <span className="flex min-w-0 flex-col leading-[1.2]">
-              <span className="truncate text-[13px] font-semibold text-foreground">{listening.title}</span>
-              <span className="truncate text-xs text-muted">{listening.chapter} · Carry on listening</span>
-            </span>
+    <ToastProvider>
+      <PlayerProvider>
+        <header className="flex flex-wrap items-center gap-x-[22px] gap-y-3.5 border-b border-border px-4 py-[18px] md:px-8">
+          <Link href="/" aria-label="Bookly, go to Shelves" className="flex min-h-11 items-center gap-2.5 pr-1.5 transition hover:brightness-110">
+            <Glyph name="mark" size={36} strokeWidth={1.6} className="text-accent" />
+            <span className="font-display text-[27px] font-semibold tracking-[-0.02em] text-foreground">Bookly</span>
           </Link>
-        ) : null}
-        <form action={logoutAction} className="max-md:order-4 max-md:ml-auto">
-          <button
-            type="submit"
-            className="flex h-11 items-center gap-2 rounded-xl px-2.5 text-[15px] font-semibold text-muted transition hover:bg-surface-2 hover:text-foreground"
-          >
-            <Icon name="signout" size={20} />
-            <span className="max-sm:sr-only">Sign out</span>
-          </button>
-        </form>
-      </header>
-      <main className="flex flex-1 flex-col px-4 pt-6 pb-12 md:px-8 md:pt-7">{children}</main>
-    </>
+          <div className="max-md:hidden">
+            <MainNav />
+          </div>
+          <div className="min-w-[200px] flex-[1_1_240px] max-md:order-5 max-md:basis-full">
+            <Suspense fallback={<HeaderSearchFallback />}>
+              <HeaderSearch />
+            </Suspense>
+          </div>
+          <div className="min-w-0 max-md:order-6 max-md:basis-full md:max-w-[340px]">
+            <ListeningPill last={listening} />
+          </div>
+          <div className="flex items-center gap-2 max-md:order-2 max-md:ml-auto">
+            <Link
+              href="/admin"
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-[14px] border border-border bg-surface px-3.5 sm:px-[18px] text-sm font-bold text-body transition hover:brightness-125 active:scale-[0.97]"
+            >
+              <Glyph name="sliders" size={18} />
+              <span className="max-sm:sr-only">Admin</span>
+            </Link>
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                aria-label="Sign out"
+                title="Sign out"
+                className="grid h-[46px] w-[46px] place-items-center rounded-[14px] text-muted transition hover:bg-surface-2 hover:text-foreground"
+              >
+                <Glyph name="signout" size={20} />
+              </button>
+            </form>
+          </div>
+        </header>
+        <main className="flex flex-1 flex-col">{children}</main>
+        <MiniPlayer />
+      </PlayerProvider>
+    </ToastProvider>
   );
 }

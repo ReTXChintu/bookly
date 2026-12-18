@@ -2,19 +2,18 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Icon } from "@/components/Icon";
+import { Glyph } from "@/components/reader/Glyph";
 
 const LINKS = [
   { href: "/", label: "Shelves", on: (path: string) => path === "/" },
   { href: "/search", label: "Search", on: (path: string) => path.startsWith("/search") },
-  { href: "/admin", label: "Admin", on: (path: string) => path.startsWith("/admin") },
 ];
 
-/** The main sections of the app; the one being looked at is marked. */
+/** The main sections of the app, as a pill; the one being looked at is marked. */
 export function MainNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex gap-1">
+    <nav aria-label="Main" className="flex gap-1 rounded-full border border-border bg-surface p-1">
       {LINKS.map(({ href, label, on }) => {
         const current = on(path);
         return (
@@ -22,8 +21,8 @@ export function MainNav() {
             key={href}
             href={href}
             aria-current={current ? "page" : undefined}
-            className={`flex min-h-10 items-center rounded-[10px] px-3.5 text-[15px] font-semibold transition ${
-              current ? "bg-surface-2 text-foreground" : "text-muted hover:text-foreground"
+            className={`flex min-h-10 items-center rounded-full px-[18px] text-sm font-bold transition hover:brightness-125 active:scale-[0.97] ${
+              current ? "bg-surface-3 text-foreground" : "text-body"
             }`}
           >
             {label}
@@ -34,24 +33,22 @@ export function MainNav() {
   );
 }
 
-const SEARCH_BOX = "flex h-11 items-center rounded-xl border border-border bg-surface-2 pr-3.5 pl-0.5 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
-
 function SearchBox({ query }: { query: string }) {
   return (
-    <form action="/search" role="search" className={SEARCH_BOX}>
-      <button type="submit" aria-label="Search" className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] hover:text-foreground">
-        <Icon name="search" size={20} />
-      </button>
+    <form action="/search" role="search" className="relative">
+      <label htmlFor="header-search" className="sr-only">Search books</label>
+      <Glyph name="search" size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
       <input
         // Keyed so the box shows the new words after a search from somewhere else on the page.
         key={query}
+        id="header-search"
         type="search"
         name="q"
         defaultValue={query}
-        placeholder="Search by title, author or ISBN"
-        aria-label="Search books"
+        placeholder="Search titles, authors or ISBN"
+        autoComplete="off"
         required
-        className="h-10 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted md:text-[15px]"
+        className="h-[46px] w-full rounded-[14px] border border-border bg-surface-2 pr-4 pl-11 text-[15px] text-foreground placeholder:text-muted"
       />
     </form>
   );

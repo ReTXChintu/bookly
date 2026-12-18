@@ -1,23 +1,23 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { ratingsOf, stars } from "@/components/format";
+import { RatingLine } from "@/components/reader/RatingLine";
+import { ratingsOf } from "@/components/format";
+import type { BestRating } from "@/lib/ratings";
 import type { Book, Rating, ShelfEntry } from "@/lib/types";
 
 // Cloth colours for books that have no cover picture: [cover, ink].
 const CLOTHS: [string, string][] = [
+  ["#2e3a59", "#f4efe6"],
   ["#3d5246", "#f1e6d0"],
   ["#5a3a3a", "#f3e3cf"],
-  ["#b5622e", "#1a120b"],
-  ["#2f3e57", "#e9e2d2"],
-  ["#cfc4a6", "#2a241a"],
-  ["#8fa3a8", "#14201f"],
-  ["#23302b", "#d9e0c8"],
+  ["#18564a", "#e9f0e6"],
+  ["#304773", "#e9e2d2"],
+  ["#522514", "#f2e2c4"],
+  ["#252a42", "#f5b544"],
   ["#6b2f3a", "#f1dcc8"],
   ["#1f2a44", "#f0c36a"],
-  ["#7a2a1c", "#f2e2c4"],
   ["#27495a", "#e6eef0"],
-  ["#d8b98a", "#3a2413"],
-  ["#7d6a8a", "#f2eaf5"],
+  ["#4a3a6b", "#f2eaf5"],
   ["#8a5a2b", "#f7e7cf"],
 ];
 
@@ -28,31 +28,44 @@ function cloth(title: string): [string, string] {
 }
 
 /**
- * A book's cover at 2:3 with 4 px corners. Without a picture it is drawn as a
- * plain cloth cover with the title on it. `size` sets the title's type size.
+ * A book's cover at 2:3, with the deep cover shadow and a fine inner line. It lifts and turns a
+ * little under the pointer when inside a `.tilt` link. Without a picture it is drawn as a
+ * typographic cover: the title in the display face on a coloured block. `size` sets the type size.
  */
 export function Cover({
   book,
   className = "",
   size = "md",
 }: {
-  book: Pick<Book, "title" | "coverUrl">;
+  book: Pick<Book, "title" | "coverUrl"> & { authors?: string[]; published?: string };
   className?: string;
   size?: "sm" | "md" | "lg";
 }) {
   const [background, ink] = cloth(book.title);
-  const type = size === "lg" ? "p-6 text-[28px] font-medium text-center" : size === "sm" ? "px-2 py-2.5 text-[13px] font-semibold" : "px-2.5 py-3 text-[15px] font-semibold";
+  const radius = size === "sm" ? "rounded-md" : "rounded-[10px]";
+  const type = size === "lg" ? "p-6 text-[32px]" : size === "sm" ? "p-2 text-[13px]" : "p-3 text-[17px]";
+  const author = book.authors?.[0];
   return (
-    <div
-      className={`aspect-[2/3] overflow-hidden rounded bg-surface-2 ${size === "lg" ? "rounded-md shadow-[0_18px_40px_var(--cover-shadow)]" : "shadow-[0_6px_16px_var(--cover-shadow)]"} ${className}`}
-    >
+    <div className={`cv aspect-[2/3] overflow-hidden bg-surface-2 ${radius} ${className}`}>
       {book.coverUrl ? (
         // Covers come from several hosts at fixed small sizes, so the image optimiser adds nothing.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={book.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
       ) : (
-        <div className={`h-full overflow-hidden font-reading leading-[1.15] break-words ${type}`} style={{ background, color: ink }}>
-          {book.title}
+        <div className={`flex h-full flex-col justify-between overflow-hidden ${type}`} style={{ background, color: ink }}>
+          {size === "lg" && book.published ? (
+            <span className="font-sans text-[11px] font-extrabold tracking-[0.2em] text-accent uppercase">{book.published.slice(0, 4)}</span>
+          ) : (
+            <span />
+          )}
+          <span className="font-display leading-[1.02] font-bold tracking-[-0.02em] break-words hyphens-auto">{book.title}</span>
+          {author ? (
+            <span className={`font-sans font-bold tracking-[0.12em] text-accent uppercase ${size === "lg" ? "text-xs" : "text-[8px]"}`}>
+              {author.split(" ").pop()}
+            </span>
+          ) : (
+            <span />
+          )}
         </div>
       )}
     </div>
@@ -64,12 +77,12 @@ export function bestRating(book: Book): Rating | undefined {
   return ratingsOf(book)[0];
 }
 
-/** "Audio": the book has narrated chapters. On a cover it is light, in a line of text it is the accent. */
+/** "Audio": the book has narrated chapters. On a cover it is light, in a line of text it is violet. */
 export function AudioMark({ onCover = false }: { onCover?: boolean }) {
   return (
     <span
       className={`inline-flex h-[22px] items-center gap-1 rounded-full px-2 font-sans text-xs font-bold ${
-        onCover ? "bg-[#fff8f1] text-[#7a3913]" : "bg-accent text-accent-contrast"
+        onCover ? "bg-[rgba(11,12,22,0.85)] text-violet" : "bg-violet-soft text-violet"
       }`}
     >
       <Icon name="headphones" size={13} />
@@ -83,7 +96,7 @@ export function MangaMark({ onCover = false, comic = false }: { onCover?: boolea
   return (
     <span
       className={`inline-flex h-[22px] items-center gap-1 rounded-full px-2 font-sans text-xs font-bold ${
-        onCover ? "bg-[#fff8f1] text-[#7a3913]" : "bg-accent text-accent-contrast"
+        onCover ? "bg-[rgba(11,12,22,0.85)] text-accent" : "bg-accent-soft text-accent"
       }`}
     >
       <Icon name="pages" size={13} />
@@ -95,36 +108,41 @@ export function MangaMark({ onCover = false, comic = false }: { onCover?: boolea
 /** Shown only on books that are in the Google Play Books library. */
 export function PlayBooksMark({ onCover = false }: { onCover?: boolean }) {
   return onCover ? (
-    <span role="img" aria-label="From Play Books" className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[rgba(20,18,15,0.78)] text-[#f7f4ee]">
-      <Icon name="pb" size={13} />
+    <span role="img" aria-label="From Play Books" className="grid h-7 w-7 place-items-center rounded-full bg-[rgba(11,12,22,0.85)] text-ok">
+      <Icon name="pb" size={14} />
     </span>
   ) : (
     <span className="inline-flex h-[22px] items-center gap-0.5 rounded-full bg-surface-2 pr-2 pl-1 text-xs font-semibold text-body">
-      <Icon name="pb" size={13} />
+      <Icon name="pb" size={13} className="text-ok" />
       Play Books
     </span>
   );
 }
 
-/** A book on a shelf: cover, title, author and the best rating. */
+/** A book in a grid or a row: the cover, title, author and its highest rating with the source. */
 export function BookCard({
   book,
   shelf,
   hasAudio = false,
   manga,
+  rating,
+  index = 0,
 }: {
   book: Book;
   shelf?: ShelfEntry;
   hasAudio?: boolean;
   /** The reading direction of the book's manga or comic volume, when it has one. */
   manga?: "rtl" | "ltr";
+  /** The highest rating Bookly has for it (lib/ratings). */
+  rating?: BestRating | null;
+  /** Its place in the list, for the staggered entrance. */
+  index?: number;
 }) {
-  const rating = bestRating(book);
   const percent = shelf ? Math.round(shelf.progress * 100) : 0;
   return (
-    <Link href={`/book/${book.id}`} className="group flex min-w-0 flex-col gap-1">
-      <span className="relative mb-1 block">
-        <Cover book={book} className="transition group-hover:opacity-90" />
+    <Link href={`/book/${book.id}`} className="tilt rise group flex min-w-0 flex-col" style={{ "--i": Math.min(index, 12) } as React.CSSProperties}>
+      <span className="relative block">
+        <Cover book={book} />
         {hasAudio || manga ? (
           <span className="absolute bottom-2 left-2 flex flex-col items-start gap-1">
             {hasAudio ? <AudioMark onCover /> : null}
@@ -132,28 +150,23 @@ export function BookCard({
           </span>
         ) : null}
         {shelf?.owned ? (
-          <span className="absolute right-2 bottom-2 flex">
+          <span className="absolute top-2 right-2 flex">
             <PlayBooksMark onCover />
           </span>
         ) : null}
       </span>
       {shelf && percent > 0 && percent < 100 ? (
-        <span className="bar mb-0.5 block h-1" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Reading progress">
+        <span className="bar mt-3 block h-1" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Reading progress">
           <span style={{ width: `${percent}%` }} />
         </span>
       ) : null}
-      <span className="truncate text-sm leading-[1.3] font-semibold text-foreground">{book.title}</span>
-      <span className="truncate text-[13px] text-muted">{book.authors.join(", ") || "Unknown author"}</span>
-      {rating ? (
-        <span className="flex items-center gap-1 text-[13px] font-semibold text-foreground tabular-nums">
-          <Icon name="star" size={13} className="text-accent" />
-          {stars(rating.average)}
-        </span>
-      ) : null}
+      <span className="mt-3 line-clamp-2 text-sm leading-[1.3] font-bold text-foreground">{book.title}</span>
+      <span className="mt-0.5 truncate text-xs text-muted">{book.authors.join(", ") || "Unknown author"}</span>
+      <RatingLine rating={rating} count={false} className="mt-1.5" />
     </Link>
   );
 }
 
 export function BookGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-x-4 gap-y-6 sm:gap-x-5 [grid-template-columns:repeat(auto-fill,minmax(min(100px,100%),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(116px,1fr))]">{children}</div>;
+  return <div className="grid gap-x-5 gap-y-7 [grid-template-columns:repeat(auto-fill,minmax(min(140px,40%),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(160px,1fr))]">{children}</div>;
 }

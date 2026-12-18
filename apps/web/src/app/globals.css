@@ -336,3 +336,214 @@ kbd {
     scroll-behavior: auto !important;
   }
 }
+
+/* --- The reader screens (Shelves, Search, Book, Listen): the redesign's motion and surfaces. --- */
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(22px); }
+}
+.screen {
+  animation: screen-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+/* A cover: the deep shadow and a 1 px inner line, and it lifts and turns a little under the pointer (on its .tilt parent). */
+.cv {
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+  outline: 1px solid rgba(255, 255, 255, 0.08);
+  outline-offset: -1px;
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+}
+.tilt:hover .cv,
+.tilt:focus-visible .cv {
+  transform: perspective(800px) translateY(-6px) rotateY(-8deg);
+  box-shadow: 0 34px 60px -14px rgba(0, 0, 0, 0.9);
+}
+/* A card that rises a little under the pointer. */
+.lift-card {
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.26s ease, background-color 0.26s ease;
+}
+.lift-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--surface-3);
+}
+/* A row of covers that scrolls sideways and stops on a cover. */
+.snap-row {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+.snap-row > * {
+  scroll-snap-align: start;
+}
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+/* The loading placeholder of the redesign: a soft highlight sweeping across. */
+.sk {
+  background-color: var(--surface-2);
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0) 70%);
+  background-size: 200% 100%;
+  animation: sk-sweep 1.3s linear infinite;
+}
+@keyframes sk-sweep {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+/* A feed card: its cover glows in the book's colour under the pointer. */
+.fcard {
+  position: relative;
+  transition: border-color 0.26s ease, background-color 0.26s ease;
+}
+.fcard:hover,
+.fcard:focus-within {
+  border-color: var(--surface-3);
+  background-color: #151829;
+}
+.fglow {
+  position: absolute;
+  left: -14%;
+  top: -8%;
+  width: 128%;
+  height: 112%;
+  border-radius: 50%;
+  filter: blur(34px);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.fcard:hover .fglow,
+.fcard:focus-within .fglow,
+.mini-pick:hover .fglow {
+  opacity: 0.6;
+}
+.fcard:hover .cv,
+.mini-pick:hover .cv {
+  transform: perspective(800px) translateY(-6px) rotateY(-8deg);
+  box-shadow: 0 34px 60px -14px rgba(0, 0, 0, 0.9);
+}
+/* The big glow behind a hero cover, breathing slowly. */
+.hero-glow {
+  position: absolute;
+  left: -30%;
+  top: -18%;
+  width: 160%;
+  height: 136%;
+  filter: blur(44px);
+  opacity: 0.7;
+  pointer-events: none;
+  animation: breathe 7s ease-in-out infinite;
+  transition: opacity 0.6s ease;
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.floaty {
+  animation: floaty 7s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.95; }
+}
+/* Bars and rings that fill when they appear. */
+@keyframes grow {
+  from { transform: scaleX(0); }
+}
+.grow {
+  transform-origin: left;
+  animation: grow 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s backwards;
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ring-fill {
+  from { stroke-dashoffset: 289.03; }
+}
+/* Thumbs up: the icon pops and a ring bursts; thumbs down: the card folds away. */
+@keyframes pop {
+  40% { transform: scale(1.45) rotate(-12deg); }
+  70% { transform: scale(0.92); }
+}
+@keyframes burst {
+  from { transform: scale(0.7); opacity: 0.95; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@keyframes collapse {
+  to { opacity: 0; transform: scale(0.82); filter: blur(2px); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(28px); }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(16px); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pulse-ring {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+/* The listening mark: four violet bars that move while something plays. */
+.eqv {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.eqv i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--violet);
+  transform-origin: bottom;
+  animation: eqv 0.9s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.eqv i:nth-child(1) { animation-delay: -0.2s; }
+.eqv i:nth-child(2) { animation-delay: -0.55s; }
+.eqv i:nth-child(3) { animation-delay: -0.8s; }
+.eqv i:nth-child(4) { animation-delay: -0.35s; }
+.eqv.on i {
+  animation-play-state: running;
+}
+@keyframes eqv {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+/* A sentence of the read-along text: the one being spoken sits on a violet band. */
+.sent {
+  transition: background-color 0.3s ease, color 0.3s ease;
+  border-radius: 6px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 2px 3px;
+  margin: 0 -3px;
+  cursor: pointer;
+}
+.sent:hover {
+  text-decoration: underline dotted rgba(169, 155, 255, 0.7);
+  text-underline-offset: 7px;
+}
+.word-now {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+/* The player's sliders. */
+.rng {
+  accent-color: var(--violet);
+  cursor: pointer;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+}
+.rng-gold {
+  accent-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-glow, .floaty, .eqv i { animation: none !important; }
+  .eqv i { transform: scaleY(0.6); }
+}

@@ -186,14 +186,19 @@ function dry(genre: FeedGenre): boolean {
   return Boolean(last && last.raw < PAGE_SIZE / 4);
 }
 
-function usable(book: Book): boolean {
-  return Boolean(book.coverUrl) && book.authors.length > 0 && !NOT_A_BOOK.test(book.title) && !NOT_ENGLISH.test(book.title);
+const LATIN = /^[\u0000-\u024F\u1E00-\u1EFF\u2000-\u206F]+$/;
+
+/** A book worth showing, with its authors as English readers know them (Open Library sometimes lists "Фёдор Достоевский" first). */
+function usable(book: Book): Book | undefined {
+  const authors = book.authors.filter((author) => LATIN.test(author));
+  if (!book.coverUrl || authors.length === 0 || NOT_A_BOOK.test(book.title) || NOT_ENGLISH.test(book.title)) return undefined;
+  return { ...book, authors };
 }
 
 async function fetchPage(genre: FeedGenre, page: number): Promise<boolean> {
   try {
     const { books } = await subjectPage(SUBJECTS[genre], page, PAGE_SIZE);
-    const kept = books.filter(usable);
+    const kept = books.map(usable).filter((book) => book !== undefined);
     const fetchedAt = new Date().toISOString();
     tables()
       .prepare(
@@ -377,19 +382,31 @@ function mainGenre(candidate: Candidate, taste: Taste, choice: FeedChoice): Feed
   return [...candidate.genres].sort((a, b) => (taste.genres.get(b) ?? 0) - (taste.genres.get(a) ?? 0))[0];
 }
 
-function reasonFor(candidate: Candidate, taste: Taste, choice: FeedChoice): string {
+/** At most this many books on one page share a "because" reason; the rest say something else that is true of them. */
+const SAME_REASON = 3;
+
+/**
+ * Why a book is in the feed. `used` counts the reasons already given on the page, so a page reads
+ * "Because you liked Dune" a few times, not twelve.
+ */
+function reasonFor(candidate: Candidate, taste: Taste, choice: FeedChoice, used: Map<string, number>): string {
+  const reasons: string[] = [];
   for (const like of taste.likes) {
     if (like.id === candidate.book.id) continue;
-    if ((like.author && like.author === candidate.author) || like.genres.some((genre) => candidate.genres.includes(genre))) return `Because you liked ${like.title}`;
+    const shared = like.genres.filter((genre) => candidate.genres.includes(genre)).length;
+    if ((like.author && like.author === candidate.author) || shared >= Math.min(2, like.genres.length)) reasons.push(`Because you liked ${like.title}`);
   }
   const author = taste.shelfAuthors.get(candidate.author);
-  if (author && (taste.authors.get(candidate.author) ?? 0) > 0) return `More from ${candidate.book.authors[0] ?? author}`;
-  const reading = taste.reading.find((book) => book.author === candidate.author || book.genres.some((genre) => candidate.genres.includes(genre)));
-  if (reading) return `Because you’re reading ${reading.title}`;
-  const genre = mainGenre(candidate, taste, choice);
+  if (author && (taste.authors.get(candidate.author) ?? 0) > 0) reasons.push(`More from ${candidate.book.authors[0] ?? author}`);
+  for (const book of taste.reading) {
+    if (book.author === candidate.author || book.genres.some((genre) => candidate.genres.includes(genre))) reasons.push(`Because you’re reading ${book.title}`);
+  }
+  const genre = mainGenre(candidate, taste, choice) ?? "books";
   const rating = candidate.book.ratings.openlibrary;
-  if (rating && rating.average >= 4.2 && rating.count >= 25) return `Highly rated in ${genre ?? "books"}`;
-  return `Popular in ${genre ?? "books"}`;
+  if (rating && rating.average >= 4.2 && rating.count >= 25) reasons.push(`Highly rated in ${genre}`);
+  const reason = reasons.find((text) => (used.get(text) ?? 0) < SAME_REASON) ?? `Popular in ${genre}`;
+  used.set(reason, (used.get(reason) ?? 0) + 1);
+  return reason;
 }
 
 /** The next `limit` books from the eligible ones: the best scores, with no author or genre piling up. */
@@ -552,7 +569,8 @@ export async function feedPage(options: { choice: FeedChoice; cursor?: string | 
     break; // nothing fetched yet and Open Library cannot be reached: an empty page, the cursor still works
   }
 
-  const items = chosen.map((candidate) => toItem(candidate, reasonFor(candidate, taste, session.choice), taste));
+  const used = new Map<string, number>();
+  const items = chosen.map((candidate) => toItem(candidate, reasonFor(candidate, taste, session.choice, used), taste));
   // Kept in the catalogue so opening one from the feed does not have to look it up again.
   for (const candidate of chosen) saveBook(candidate.book, false);
   session.served.push(...chosen.map((candidate) => candidate.book.id));
