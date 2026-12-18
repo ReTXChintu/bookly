@@ -46,6 +46,11 @@ class _HomeShellState extends State<HomeShell> {
     if (_shelf != null) return;
     final session = AppScope.of(context).session;
     _shelf = ShelfStore(session)..load();
+    // Manga volumes on the shelves join the phone's own list, so one uploaded on the web shows on Home.
+    _shelf!.addListener(() {
+      final books = _shelf?.books;
+      if (books != null) _manga.mergeServer(books);
+    });
     _feed = FeedStore(session)..start();
     _manga.load();
   }

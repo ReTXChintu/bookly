@@ -120,11 +120,15 @@ class ShelfBook {
   ShelfBook.fromJson(Map<String, dynamic> j)
     : book = Book.fromJson(j),
       shelf = ShelfEntry.fromJson(j['shelf'] as Map<String, dynamic>),
-      hasAudio = ((j['audio'] as Map<String, dynamic>?)?['tracksReady'] as num? ?? 0) > 0;
+      hasAudio = ((j['audio'] as Map<String, dynamic>?)?['tracksReady'] as num? ?? 0) > 0,
+      manga = j['manga'] is Map<String, dynamic> ? MangaVolume.fromJson(j['manga'] as Map<String, dynamic>) : null;
 
   final Book book;
   final ShelfEntry shelf;
   final bool hasAudio;
+
+  /// The book's manga or comic volume; null when it has none (or the server is older and does not say).
+  final MangaVolume? manga;
 }
 
 class DigestSource {
@@ -758,6 +762,12 @@ class Api {
         () => (method == 'PUT' ? http.put(uri, headers: _headers, body: encoded) : http.post(uri, headers: _headers, body: encoded)).timeout(timeout),
       ),
     );
+  }
+
+  /// Runs a Play Books sync on the server. Throws [ApiException] with status 409 when Play Books is not
+  /// connected, and 404 on a server from before this endpoint.
+  Future<void> playSync() async {
+    await _write('POST', '/api/v1/play/sync', const {}, timeout: const Duration(seconds: 90));
   }
 
   Future<List<ShelfBook>> shelf() async {

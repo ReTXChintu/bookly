@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../config.dart';
 import '../main.dart';
 import '../stores.dart';
@@ -56,12 +57,30 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
     }
   }
 
+  /// A real Play Books sync on the server, then fresh shelves. An older server without the sync
+  /// endpoint only refreshes the shelves, as before.
   Future<void> _sync(ShelfStore shelf) async {
     if (!calm(context)) _spin.repeat();
+    final api = AppScope.of(context).session.api;
+    String? message;
+    var synced = false;
+    try {
+      await api?.playSync();
+      synced = api != null;
+    } on ApiException catch (e) {
+      if (e.status == 409) {
+        message = 'Play Books is not connected. Connect it in Admin, Settings, on the web.';
+      } else if (e.status != 404) {
+        message = e.message;
+      }
+    } catch (_) {
+      message = 'Could not reach the server';
+    }
     await shelf.load();
+    if (!mounted) return;
     _spin.stop();
     _spin.reset();
-    showToast(shelf.error == null ? 'Shelves are up to date' : 'Could not reach the server');
+    showToast(message ?? (shelf.error != null ? 'Could not reach the server' : synced ? 'Synced with Play Books' : 'Shelves are up to date'));
   }
 
   @override
@@ -170,7 +189,7 @@ class _MeScreenState extends State<MeScreen> with SingleTickerProviderStateMixin
                       const SizedBox(width: 8),
                       Press(
                         onTap: stores.shelf.loading ? null : () => _sync(stores.shelf),
-                        label: 'Refresh shelves',
+                        label: 'Sync with Play Books',
                         excludeChildSemantics: true,
                         radius: 999,
                         child: Container(

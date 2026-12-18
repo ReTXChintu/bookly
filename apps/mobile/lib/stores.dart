@@ -571,6 +571,30 @@ class MangaShelf extends ChangeNotifier {
 
   MangaRecord? get latest => records.firstOrNull;
 
+  /// Takes in the volumes the server knows of: the page reached there wins (it is saved as you read),
+  /// and a volume never opened on this phone joins the list after the ones read here.
+  Future<void> mergeServer(List<ShelfBook> books) async {
+    var changed = false;
+    for (final sb in books) {
+      final volume = sb.manga;
+      if (volume == null) continue;
+      final rtl = volume.rightToLeft;
+      final known = records.where((r) => r.book.id == sb.book.id).firstOrNull;
+      if (known == null) {
+        records.add(MangaRecord(book: sb.book, pages: volume.pages, page: volume.page, rightToLeft: rtl, version: volume.version, at: DateTime(2000)));
+        changed = true;
+      } else if (known.page != volume.page || known.rightToLeft != rtl) {
+        known.page = volume.page;
+        known.rightToLeft = rtl;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode([for (final r in records) r.toJson()]));
+  }
+
   Future<void> remember(Book book, MangaVolume volume, {required int page, required bool rightToLeft}) async {
     records.removeWhere((r) => r.book.id == book.id);
     records.insert(0, MangaRecord(book: book, pages: volume.pages, page: page, rightToLeft: rightToLeft, version: volume.version, at: DateTime.now()));
