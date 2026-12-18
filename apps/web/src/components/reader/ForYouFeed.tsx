@@ -86,7 +86,7 @@ function FeedCard({
       }}
     >
       <Link href={`/book/${encodeURIComponent(book.id)}`} aria-label={`Open ${book.title}, by ${author}`} className="tilt relative block text-left">
-        <span className="fglow" aria-hidden="true" style={{ background: `radial-gradient(closest-side, ${colour}, transparent)` }} />
+        <span className="fglow" aria-hidden="true" style={{ background: `radial-gradient(closest-side, ${colour}, ${colour} 38%, transparent)` }} />
         <Cover book={book} className="relative" />
         <span className="relative mt-3 line-clamp-2 font-display text-[17px] leading-[1.22] font-semibold tracking-[-0.01em] text-foreground">{book.title}</span>
         <span className="relative mt-0.5 block truncate text-[13px] text-body">{author}</span>
@@ -131,7 +131,7 @@ function StripPick({ item, i }: { item: FeedItem; i: number }) {
       style={{ "--i": i } as CSSProperties}
     >
       <span className="relative w-16 shrink-0">
-        <span className="fglow" aria-hidden="true" style={{ background: `radial-gradient(closest-side, ${colour}, transparent)` }} />
+        <span className="fglow" aria-hidden="true" style={{ background: `radial-gradient(closest-side, ${colour}, ${colour} 38%, transparent)` }} />
         <Cover book={item.book} size="sm" className="relative" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-[3px]">

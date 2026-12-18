@@ -27,7 +27,7 @@ export function RatingLine({
 }) {
   if (!rating) return null;
   return (
-    <span className={`block leading-[1.45] text-body ${className}`} style={{ fontSize: size }}>
+    <span className={`relative block leading-[1.45] text-body ${className}`} style={{ fontSize: size }}>
       {prefix ? <span className="text-muted">{prefix} </span> : null}
       <Glyph name="star" size={size} fill="var(--accent)" strokeWidth={0} className="mr-1 inline align-[-1px] text-accent" />
       <span className="sr-only">Highest rating: </span>

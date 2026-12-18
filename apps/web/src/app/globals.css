@@ -345,11 +345,13 @@ kbd {
   animation: screen-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 /* A cover: the deep shadow and a 1 px inner line, and it lifts and turns a little under the pointer (on its .tilt parent). */
-.cv {
-  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
-  outline: 1px solid rgba(255, 255, 255, 0.08);
-  outline-offset: -1px;
-  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+@layer components {
+  .cv {
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+    outline: 1px solid rgba(255, 255, 255, 0.08);
+    outline-offset: -1px;
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease;
+  }
 }
 .tilt:hover .cv,
 .tilt:focus-visible .cv {
