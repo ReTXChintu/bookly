@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { fmtBytes, fmtDuration, fmtSec, num, voiceName, type BookDetail, type Candidate, type TextOptions } from "@/lib/studio-shared";
+import { fmtBytes, fmtDuration, fmtSec, num, voiceName, type BookDetail, type Candidate, type StartFacts, type TextOptions } from "@/lib/studio-shared";
 import { getJson, postJson, reducedMotion, uploadWithProgress } from "../api";
 import { Glow, SCover } from "../Cover";
 import { Eq, SIcon } from "../Icons";
+import { TextDrop, textKind, type DropStatus } from "../TextDrop";
 import { useToast } from "../Toaster";
 import { playInfo, usePlayer } from "../usePlayer";
 
@@ -30,7 +31,7 @@ type Preview = { loading: boolean; text?: string; where?: "start" | "early" | "m
 
 /**
  * One book in the Library, in a panel that slides in from the right: its audio (play, narrate
- * again, remove), its text (upload or replace the EPUB, use the free edition or another Internet
+ * again, remove), its text (drop in an EPUB or PDF, use the free edition or another Internet
  * Archive copy) and its manga pages (CBZ upload with progress, reading direction).
  */
 export function BookDrawer({ bookId, onClose, onChanged }: { bookId: string; onClose: () => void; onChanged: () => void }) {
@@ -43,7 +44,8 @@ export function BookDrawer({ bookId, onClose, onChanged }: { bookId: string; onC
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState<"audio" | "manga" | null>(null);
   const [working, setWorking] = useState<string | null>(null);
-  const [epubPct, setEpubPct] = useState<number | null>(null);
+  const [textFile, setTextFile] = useState<File | null>(null);
+  const [textStatus, setTextStatus] = useState<DropStatus>(null);
   const [cbz, setCbz] = useState<File | null>(null);
   const [cbzPct, setCbzPct] = useState<number | null>(null);
   const [direction, setDirection] = useState<"rtl" | "ltr">("rtl");
@@ -134,24 +136,28 @@ export function BookDrawer({ bookId, onClose, onChanged }: { bookId: string; onC
     }
   };
 
-  const uploadEpub = async (file: File) => {
-    if (!/\.epub$/i.test(file.name)) {
-      toast("That isn’t an EPUB file. Choose a file ending in .epub", { kind: "danger" });
-      return;
-    }
+  // The book's text from the owner's computer: kept (not narrated) as soon as it is dropped in.
+  const uploadText = async (file: File) => {
+    const kind = textKind(file) ?? "EPUB";
     const form = new FormData();
     form.set("epub", file);
     form.set("narrate", "0");
-    setEpubPct(0);
+    setTextFile(file);
+    setTextStatus({ kind: "progress", pct: 0, text: `Uploading your ${kind}` });
     try {
-      await uploadWithProgress(`/api/books/${encodeURIComponent(bookId)}/epub?respond=json`, form, (f) => setEpubPct(Math.round(f * 100)));
-      toast(`${item?.hasEpub ? "EPUB replaced" : "EPUB added"} for ${book?.title}`);
+      const facts = await uploadWithProgress<StartFacts>(`/api/books/${encodeURIComponent(bookId)}/epub?respond=json`, form, (f) =>
+        setTextStatus(f >= 1 ? { kind: "working", text: kind === "PDF" ? "Reading the words in the PDF…" : "Checking the EPUB…" } : { kind: "progress", pct: Math.round(f * 100), text: `Uploading your ${kind}` }),
+      );
+      const words = facts.chars ? ` · about ${num(Math.max(1, Math.round(facts.chars / 5.8 / 1000)))}k words` : "";
+      const chapters = facts.chapters && facts.chapters >= 2 ? ` · ${facts.chapters} chapters` : "";
+      setTextStatus({ kind: "done", text: `Saved as the book’s text${chapters}${words}` });
+      toast(`${item?.hasEpub ? "Text replaced" : "Text added"} for ${book?.title} · from your ${kind}`);
       await changed();
       void loadOptions();
     } catch (e) {
+      setTextStatus(null);
+      setTextFile(null);
       toast(e instanceof Error ? e.message : "The upload failed.", { kind: "danger" });
-    } finally {
-      setEpubPct(null);
     }
   };
 
@@ -247,10 +253,10 @@ export function BookDrawer({ bookId, onClose, onChanged }: { bookId: string; onC
   const textLine = item?.hasEpub
     ? `${source?.label ?? "An EPUB kept on the server"}${source?.keptBytes ? ` · ${fmtBytes(source.keptBytes)}` : ""}${source?.chapters ? ` · about ${source.chapters} chapters` : ""}`
     : item?.manga
-      ? "This book is read as manga pages. Add a text EPUB only if you also want it narrated."
+      ? "This book is read as manga pages. Add a text EPUB or PDF only if you also want it narrated."
       : detail?.free
         ? `No text kept yet. A free edition was found: ${detail.free.label}.`
-        : "No text yet. Upload an EPUB, or pick a copy below.";
+        : "No text yet. Drop in an EPUB or PDF, or pick a copy below.";
 
   const candidates = options?.candidates ?? [];
   const likely = candidates.filter((c) => c.level !== "unlikely");
@@ -264,7 +270,7 @@ export function BookDrawer({ bookId, onClose, onChanged }: { bookId: string; onC
       copiesNote =
         options.access === "borrowable" || options.access === "printdisabled"
           ? "Internet Archive only lends this book, so it can’t be fetched, and no member has uploaded a copy."
-          : "Nothing on Internet Archive for this book. Upload your own EPUB above.";
+          : "Nothing on Internet Archive for this book. Drop in your own EPUB or PDF above.";
     else if (!likely.length) copiesNote = "No good match: the copies found look like other works.";
   }
 
@@ -398,36 +404,23 @@ export function BookDrawer({ bookId, onClose, onChanged }: { bookId: string; onC
                 <span className={`sx-pill ${item.hasEpub ? "sx-b-violet" : "sx-b-none"}`}>{item.text?.label ?? (item.manga ? "Pages, not text" : "Needs a text")}</span>
               </div>
               <p className="sx-sub">{textLine}</p>
-              {epubPct !== null ? (
-                <div role="status">
-                  <p style={{ font: "700 14px var(--font-manrope)" }}>Uploading · {epubPct}%</p>
-                  <div className="sx-upbar">
-                    <span style={{ width: `${epubPct}%` }} />
-                  </div>
-                </div>
-              ) : (
+              <TextDrop
+                variant="panel"
+                file={textFile}
+                status={textStatus}
+                label={item.hasEpub ? "Replace the text with an EPUB or PDF" : "Upload the book’s EPUB or PDF"}
+                title={item.hasEpub ? "Replace the text: drop an EPUB or PDF" : "Drop the book’s EPUB or PDF here"}
+                hint="Or click to choose · up to 100 MB · no DRM. Kept as the text; narrate it with the button above."
+                onFile={(f) => void uploadText(f)}
+                onProblem={(message) => toast(message, { kind: "danger" })}
+              />
+              {options?.free && source?.kind !== "free" ? (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <label className="sx-btn sx-btn-sm sx-filebtn">
-                    <input
-                      type="file"
-                      accept=".epub,application/epub+zip"
-                      aria-label={item.hasEpub ? "Replace the EPUB" : "Upload an EPUB"}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = "";
-                        if (f) void uploadEpub(f);
-                      }}
-                    />
-                    <SIcon name="upload" />
-                    {item.hasEpub ? "Replace EPUB" : "Upload EPUB"}
-                  </label>
-                  {options?.free && source?.kind !== "free" ? (
-                    <button type="button" className="sx-btn sx-btn-sm" disabled={working !== null} onClick={() => void adoptText({ kind: "free" }, options.free!.label)}>
-                      {working === "free" ? "Fetching…" : `Use ${options.free.label}`}
-                    </button>
-                  ) : null}
+                  <button type="button" className="sx-btn sx-btn-sm" style={{ whiteSpace: "normal", textAlign: "left", maxWidth: "100%" }} disabled={working !== null || textStatus?.kind === "progress" || textStatus?.kind === "working"} onClick={() => void adoptText({ kind: "free" }, options.free!.label)}>
+                    {working === "free" ? "Fetching…" : `Use the free edition · ${options.free.label}`}
+                  </button>
                 </div>
-              )}
+              ) : null}
             </section>
 
             {!(item.manga && !item.hasEpub) ? (

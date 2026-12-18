@@ -3,12 +3,14 @@ import { DEFAULT_VOICE, isVoice, type TtsModel } from "@/lib/audio";
 import { isSignedIn } from "@/lib/auth";
 import { loadBook } from "@/lib/books";
 import { here } from "@/lib/origin";
+import { isPdf, PdfRefused } from "@/lib/pdf-to-epub";
 import { acceptUpload } from "@/lib/studio";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 
 /**
- * Receives an EPUB for a book and queues it for narration. From the narration studio (`respond`
+ * Receives an EPUB or a PDF for a book (a PDF is turned into a text EPUB on the way in) and
+ * queues it for narration. From the narration studio (`respond`
  * set to "json") it answers with what was kept, and can place the book first in the queue
  * (`place` "next") or only keep the text (`narrate` "0"). A plain form is sent back to the
  * book in the Library.
@@ -31,24 +33,26 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/books/[
     return fail("failed", "The upload could not be read.");
   }
   const file = form.get("epub");
-  if (!(file instanceof File) || file.size === 0) return fail("missing", "Choose an EPUB file first.");
+  if (!(file instanceof File) || file.size === 0) return fail("missing", "Choose an EPUB or PDF file first.");
   if (file.size > MAX_BYTES) return fail("too-big", "That file is larger than 100 MB.");
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  // An EPUB is a zip archive, and every zip starts with "PK".
-  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return fail("not-epub", "That file is not an EPUB. PDFs are not supported yet.");
+  // An EPUB is a zip archive, and every zip starts with "PK"; a PDF starts with "%PDF-".
+  const pdf = isPdf(bytes);
+  if (!pdf && (bytes[0] !== 0x50 || bytes[1] !== 0x4b)) return fail("not-epub", "That file is not an EPUB or a PDF.");
 
   const chosen = form.get("model");
   const model: TtsModel = isVoice(chosen) ? chosen : DEFAULT_VOICE;
   const place = form.get("place");
   try {
-    const facts = await acceptUpload(id, bytes, file.name || "book.epub", {
+    const facts = await acceptUpload(id, bytes, file.name || (pdf ? "book.pdf" : "book.epub"), {
       narrate: form.get("narrate") !== "0",
       voice: model,
       place: place === "next" || place === "end" ? place : undefined,
     });
     if (wantsJson) return NextResponse.json(facts);
   } catch (error) {
+    if (error instanceof PdfRefused) return fail(error.code, error.message);
     const message = error instanceof Error ? error.message : "The upload could not be saved.";
     return fail(/DRM/.test(message) ? "drm" : "failed", message);
   }

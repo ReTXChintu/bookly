@@ -1,13 +1,17 @@
 import { LibraryStudio } from "@/components/studio/library/LibraryStudio";
+import { LOCKED_MESSAGE, SCAN_MESSAGE } from "@/lib/pdf-to-epub";
 import { library } from "@/lib/studio";
 
 // What the upload forms report back (from the old book pages and plain form posts).
 const AUDIO: Record<string, { text: string; kind: "ok" | "danger" }> = {
   queued: { text: "Upload received. It is in the queue.", kind: "ok" },
-  kept: { text: "EPUB saved as the book’s text.", kind: "ok" },
-  missing: { text: "Choose an EPUB file first.", kind: "danger" },
+  kept: { text: "Saved as the book’s text.", kind: "ok" },
+  missing: { text: "Choose an EPUB or PDF file first.", kind: "danger" },
   "too-big": { text: "That file is larger than 100 MB.", kind: "danger" },
-  "not-epub": { text: "That file is not an EPUB. PDFs are not supported yet.", kind: "danger" },
+  "not-epub": { text: "That file is not an EPUB or a PDF.", kind: "danger" },
+  "pdf-locked": { text: LOCKED_MESSAGE, kind: "danger" },
+  "pdf-scan": { text: SCAN_MESSAGE, kind: "danger" },
+  "pdf-broken": { text: "This PDF could not be opened: the file looks damaged. Try another copy, or an EPUB.", kind: "danger" },
   drm: { text: "That EPUB is copy-protected (DRM), so it can’t be narrated.", kind: "danger" },
   failed: { text: "The upload could not be saved.", kind: "danger" },
 };
