@@ -148,8 +148,9 @@ function removeLocalAudio(bookId: string): void {
 async function stopRemote(bookId: string): Promise<void> {
   // From the laptop, the narration script sees the job cancelled and stops it on the Mac itself.
   if (narratedFromLaptop()) return;
-  const dir = remoteDir(bookId);
-  await ssh(`kill $(cat ${dir}/runner.pid 2>/dev/null) 2>/dev/null; pkill -f "job.py run ${dir}/" ; true`);
+  // The runner, caffeinate and the narration process all name the job's EPUB as jobs/<id>/book.epub
+  // (relative to the TTS folder), so this stops the lot. The chapters already narrated stay.
+  await ssh(`pkill -f "jobs/${safeId(bookId)}/book.epub" ; true`);
 }
 
 // --- the reader's control: pause, resume, order -------------------------------------

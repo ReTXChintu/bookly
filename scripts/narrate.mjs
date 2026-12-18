@@ -154,18 +154,27 @@ async function narrate(job) {
     await serverDb(`return db.prepare("SELECT idx FROM audio_tracks WHERE book_id = ?").all(input.id).map((r) => r.idx);`, { id }),
   );
   let lastReported = -1;
-  for (;;) {
+  let failures = 0;
+  /** True (after stopping it on the Mac) when the book was paused or cancelled on the website. */
+  const stoppedOnWebsite = async () => {
     const state = await jobState(id);
-    if (state === "cancelled" || state === "paused" || state === null) {
-      await ssh(NARRATOR, `kill $(cat ${dir}/runner.pid 2>/dev/null) 2>/dev/null; pkill -f "job.py run ${dir}/"; true`);
-      log(`${title}: ${state === "paused" ? "paused" : "cancelled"} on the website; stopped on ${NARRATOR}`);
-      return;
-    }
+    if (state !== "cancelled" && state !== "paused" && state !== null) return false;
+    // The runner, caffeinate and the narration process all name the job's EPUB (jobs/<id>/book.epub,
+    // relative to bookly-tts), so this stops the lot; the chapters already narrated stay on the Mac.
+    await ssh(NARRATOR, `pkill -f "jobs/${id}/book.epub"; true`);
+    log(`${title}: ${state === "paused" ? "paused" : "cancelled"} on the website; stopped on ${NARRATOR}`);
+    return true;
+  };
+  for (;;) {
+   try {
+    if (await stoppedOnWebsite()) return;
     status = await remoteStatus(dir);
     const manifest = status.manifest;
     if (manifest) {
       for (const track of manifest.tracks) {
         if (track.status !== "done" || track.seconds == null || have.has(track.index)) continue;
+        // Copying a backlog of chapters takes a while; a pause or cancel should not wait for all of them.
+        if (await stoppedOnWebsite()) return;
         // The timings first: a track is only listed once both of its files are in place.
         for (const name of track.text ? [track.text, track.file] : [track.file]) {
           await copy(`${NARRATOR}:${dir}/${name}`, `${SERVER}:${audioDir}/${name}.part`);
@@ -198,6 +207,13 @@ async function narrate(job) {
       log(`${title}: failed: ${error}`);
       return;
     }
+    failures = 0;
+   } catch (error) {
+    // A dropped connection to either machine: the narration carries on on the Mac, so wait and look again.
+    failures += 1;
+    if (failures > 15) throw error;
+    log(`${title}: connection problem (${error instanceof Error ? error.message.split("\n").pop() || "no answer" : error}); trying again`);
+   }
     await sleep(POLL_MS);
   }
 }
@@ -210,6 +226,21 @@ async function waiting() {
   );
 }
 
+/**
+ * Books paused or cancelled on the website while this was not running may still be narrating on
+ * the Mac; stop them, keeping what is done.
+ */
+async function stopAbandoned() {
+  const ids = await serverDb(
+    `return db.prepare("SELECT book_id FROM audio_jobs WHERE state IN ('paused', 'cancelled') AND updated_at > ?").all(input.since).map((r) => r.book_id);`,
+    { since: new Date(Date.now() - 7 * 86_400_000).toISOString() },
+  );
+  for (const id of ids.map(safeId)) {
+    const out = await ssh(NARRATOR, `pgrep -f "jobs/${id}/book.epub" >/dev/null && pkill -f "jobs/${id}/book.epub" && echo stopped; true`);
+    if (out.includes("stopped")) log(`${id}: paused or cancelled on the website; stopped on ${NARRATOR}`);
+  }
+}
+
 async function main() {
   log(`Server ${SERVER.replace(/@.*/, "@…")}, narrating on ${NARRATOR}${WATCH ? ", watching for new uploads" : ""}`);
   const mode = await serverDb(`return db.prepare("SELECT value FROM settings WHERE key = 'tts_host'").get()?.value ?? null;`);
@@ -219,6 +250,7 @@ async function main() {
   }
   for (;;) {
     await checkIn();
+    await stopAbandoned().catch(() => undefined);
     const jobs = await waiting();
     if (jobs.length === 0) {
       if (!WATCH) {
