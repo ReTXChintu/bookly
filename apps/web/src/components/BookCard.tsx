@@ -78,6 +78,20 @@ export function AudioMark({ onCover = false }: { onCover?: boolean }) {
   );
 }
 
+/** "Manga" (or "Comic", for a volume read left to right): the book has a volume to read in the page reader. */
+export function MangaMark({ onCover = false, comic = false }: { onCover?: boolean; comic?: boolean }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1 rounded-full px-2 font-sans text-xs font-bold ${
+        onCover ? "bg-[#fff8f1] text-[#7a3913]" : "bg-accent text-accent-contrast"
+      }`}
+    >
+      <Icon name="pages" size={13} />
+      {comic ? "Comic" : "Manga"}
+    </span>
+  );
+}
+
 /** Shown only on books that are in the Google Play Books library. */
 export function PlayBooksMark({ onCover = false }: { onCover?: boolean }) {
   return onCover ? (
@@ -93,16 +107,28 @@ export function PlayBooksMark({ onCover = false }: { onCover?: boolean }) {
 }
 
 /** A book on a shelf: cover, title, author and the best rating. */
-export function BookCard({ book, shelf, hasAudio = false }: { book: Book; shelf?: ShelfEntry; hasAudio?: boolean }) {
+export function BookCard({
+  book,
+  shelf,
+  hasAudio = false,
+  manga,
+}: {
+  book: Book;
+  shelf?: ShelfEntry;
+  hasAudio?: boolean;
+  /** The reading direction of the book's manga or comic volume, when it has one. */
+  manga?: "rtl" | "ltr";
+}) {
   const rating = bestRating(book);
   const percent = shelf ? Math.round(shelf.progress * 100) : 0;
   return (
     <Link href={`/book/${book.id}`} className="group flex min-w-0 flex-col gap-1">
       <span className="relative mb-1 block">
         <Cover book={book} className="transition group-hover:opacity-90" />
-        {hasAudio ? (
-          <span className="absolute bottom-2 left-2 flex">
-            <AudioMark onCover />
+        {hasAudio || manga ? (
+          <span className="absolute bottom-2 left-2 flex flex-col items-start gap-1">
+            {hasAudio ? <AudioMark onCover /> : null}
+            {manga ? <MangaMark onCover comic={manga === "ltr"} /> : null}
           </span>
         ) : null}
         {shelf?.owned ? (

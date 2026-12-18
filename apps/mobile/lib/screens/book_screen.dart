@@ -7,6 +7,7 @@ import '../api.dart';
 import '../main.dart';
 import '../widgets.dart';
 import 'author_screen.dart';
+import 'manga_screen.dart';
 import 'home_screen.dart' show openPlayer;
 
 class BookScreen extends StatefulWidget {
@@ -122,6 +123,15 @@ class _BookScreenState extends State<BookScreen> {
     } catch (error) {
       if (mounted) reportError(context, error);
     }
+  }
+
+  /// Opens the manga or comic reader; the page reached shows here when it closes.
+  Future<void> _read() async {
+    final detail = _detail!;
+    await Navigator.of(context).push(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => MangaScreen(api: _api, book: detail.book, volume: detail.manga!)),
+    );
+    if (mounted) unawaited(_load());
   }
 
   Future<void> _download() async {
@@ -266,6 +276,25 @@ class _BookScreenState extends State<BookScreen> {
           const SizedBox(height: 8),
           Text(
             [resumeAt != null ? 'Continues at ${resumeAt.title}' : 'Starts at ${detail.tracks.first.title}', if (voice != null) 'read by $voice'].join(' · '),
+            textAlign: TextAlign.center,
+            style: sans(13, color: c.muted),
+          ),
+        ],
+        if (detail.manga != null) ...[
+          SizedBox(height: detail.tracks.isEmpty ? 20 : 12),
+          BkButton(
+            label: 'Read',
+            icon: BkIcons.pages,
+            height: 54,
+            kind: detail.tracks.isEmpty ? BkButtonKind.primary : BkButtonKind.secondary,
+            onPressed: _read,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            [
+              detail.manga!.page > 1 ? 'Page ${detail.manga!.page} of ${detail.manga!.pages}' : plural(detail.manga!.pages, 'page'),
+              detail.manga!.rightToLeft ? 'manga, right to left' : 'comic, left to right',
+            ].join(' · '),
             textAlign: TextAlign.center,
             style: sans(13, color: c.muted),
           ),

@@ -7,6 +7,7 @@ import { FreeEditionOffer } from "@/components/FreeEditionOffer";
 import { Cover } from "@/components/BookCard";
 import { DigestPanel } from "@/components/DigestPanel";
 import { Icon } from "@/components/Icon";
+import { MangaPanel } from "@/components/MangaPanel";
 import { SubmitButton } from "@/components/SubmitButton";
 import { OpinionsPanel } from "@/components/OpinionsPanel";
 import { SeriesLine, SeriesPanel } from "@/components/SeriesPanel";
@@ -15,6 +16,7 @@ import { SHELF_NAMES, SOURCE_NAMES, ago, plural, ratingsOf, stars } from "@/comp
 import { audioStatus } from "@/lib/audio";
 import { getShelfEntry, loadBook } from "@/lib/books";
 import { claudeConfigured, getDigest } from "@/lib/digest";
+import { getVolume } from "@/lib/manga";
 import { loadOpinions } from "@/lib/opinions";
 import type { ShelfStatus } from "@/lib/types";
 
@@ -26,7 +28,7 @@ const STATUS_LABELS: [ShelfStatus, string][] = [
 
 export default async function BookPage({ params, searchParams }: PageProps<"/book/[id]">) {
   const { id } = await params;
-  const { audio } = await searchParams;
+  const { audio, manga } = await searchParams;
   const book = await loadBook(decodeURIComponent(id));
   if (!book) notFound();
   const shelf = getShelfEntry(book.id);
@@ -40,6 +42,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const best = ratings[0];
   const percent = shelf ? Math.round(shelf.progress * 100) : 0;
   const hasAudio = status.tracksReady > 0;
+  const volume = getVolume(book.id);
 
   const facts: [string, string][] = [];
   if (book.published) facts.push(["Published", book.published.slice(0, 4)]);
@@ -168,6 +171,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             <FreeEditionOffer book={book} />
           </Suspense>
         ) : null}
+        <MangaPanel bookId={book.id} volume={volume} message={typeof manga === "string" ? manga : undefined} />
 
         <section id="my-shelf" className="panel flex scroll-mt-4 flex-col gap-[18px]">
           <h2 className="title-card">My shelf</h2>
@@ -210,7 +214,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                   <SubmitButton className="btn btn-inset" pendingLabel="Saving…">Save</SubmitButton>
                 </div>
                 <p className="hint">
-                  {hasAudio ? "Follows the audiobook. You can also set the percentage by hand." : "Set how far you have read."}
+                  {hasAudio
+                    ? "Follows the audiobook. You can also set the percentage by hand."
+                    : volume
+                      ? "Follows the pages you read. You can also set the percentage by hand."
+                      : "Set how far you have read."}
                   {shelf.progressAt ? ` Updated ${ago(shelf.progressAt)}.` : ""}
                 </p>
               </form>

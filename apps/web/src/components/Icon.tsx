@@ -51,6 +51,8 @@ const PATHS = {
     </>
   ),
   play: <path d="M8.5 5.2v13.6L19 12z" fill="currentColor" />,
+  /** An open volume: the mark for manga and comics. */
+  pages: <path d="M12 6.5C9.5 4.8 6.5 4.5 3.5 5.2v13.3c3-.7 6-.4 8.5 1.3 2.5-1.7 5.5-2 8.5-1.3V5.2c-3-.7-6-.4-8.5 1.3zM12 6.5v13.3" />,
   lock: (
     <>
       <rect x="5" y="11" width="14" height="9" rx="2" />

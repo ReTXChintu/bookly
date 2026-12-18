@@ -27,6 +27,9 @@ enum BkIcons {
   arrowUp,
   signOut,
   playBooks,
+  pages,
+  settings,
+  forward,
 }
 
 /// One stroke or filled shape of an icon.
@@ -84,6 +87,10 @@ _Glyph _glyph(BkIcons icon) => _glyphs[icon] ??= switch (icon) {
   BkIcons.arrowUp => _Glyph([_Shape.path('M12 19V5M6 11l6-6 6 6')]),
   BkIcons.signOut => _Glyph([_Shape.path('M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9')]),
   BkIcons.playBooks => _Glyph([_Shape.path('M9 7.5v9l7.5-4.5z', fill: true)]),
+  // An open volume: manga and comics.
+  BkIcons.pages => _Glyph([_Shape.path('M12 6.5C9.5 4.8 6.5 4.5 3.5 5.2v13.3c3-.7 6-.4 8.5 1.3 2.5-1.7 5.5-2 8.5-1.3V5.2c-3-.7-6-.4-8.5 1.3zM12 6.5v13.3')]),
+  BkIcons.forward => _Glyph([_Shape.path('M9 5l7 7-7 7')]),
+  BkIcons.settings => _Glyph([_Shape.path('M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4')]),
 };
 
 final _token = RegExp(r'[MmLlHhVvCcSsAaZz]|[-+]?(?:\d*\.\d+|\d+)');
