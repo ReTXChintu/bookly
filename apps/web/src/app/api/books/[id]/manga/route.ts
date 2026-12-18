@@ -8,7 +8,7 @@ import { here } from "@/lib/origin";
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/books/[id]/manga">) {
   if (!(await isSignedIn())) return NextResponse.redirect(here(request, "/login"), 303);
   const { id } = await ctx.params;
-  const back = (result: string) => NextResponse.redirect(here(request, `/book/${encodeURIComponent(id)}?manga=${result}#manga`), 303);
+  const back = (result: string) => NextResponse.redirect(here(request, `/admin/books/${encodeURIComponent(id)}?manga=${result}#manga`), 303);
   if (!(await loadBook(id))) return new Response("No such book", { status: 404 });
 
   // Refuse an oversized upload before reading it into memory. The form adds a little to the file's size.

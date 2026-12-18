@@ -999,7 +999,7 @@ class _BookScreenState extends State<BookScreen> {
         children: [
           _Card(
             child: Text(
-              'There is no audiobook for this book yet. Upload its EPUB in the web app and pick a voice to have it narrated.',
+              'There is no audiobook for this book yet. Narrate it from Admin in the Bookly web app.',
               style: sans(14, color: c.prose, height: 1.45),
             ),
           ),

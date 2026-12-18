@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { shelfAction } from "@/app/actions";
 import { AudioPanel } from "@/components/AudioPanel";
-import { FreeEditionOffer } from "@/components/FreeEditionOffer";
 import { Cover } from "@/components/BookCard";
 import { DigestPanel } from "@/components/DigestPanel";
 import { Icon } from "@/components/Icon";
@@ -26,9 +25,8 @@ const STATUS_LABELS: [ShelfStatus, string][] = [
   ["read", "Finished"],
 ];
 
-export default async function BookPage({ params, searchParams }: PageProps<"/book/[id]">) {
+export default async function BookPage({ params }: PageProps<"/book/[id]">) {
   const { id } = await params;
-  const { audio, manga } = await searchParams;
   const book = await loadBook(decodeURIComponent(id));
   if (!book) notFound();
   const shelf = getShelfEntry(book.id);
@@ -165,13 +163,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
 
       {/* The audiobook and this reader's own shelf */}
       <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
-        <AudioPanel bookId={book.id} status={status} message={typeof audio === "string" ? audio : undefined} />
-        {status.state === "none" || status.state === "cancelled" ? (
-          <Suspense fallback={null}>
-            <FreeEditionOffer book={book} />
-          </Suspense>
-        ) : null}
-        <MangaPanel bookId={book.id} volume={volume} message={typeof manga === "string" ? manga : undefined} />
+        <AudioPanel bookId={book.id} status={status} />
+        <MangaPanel bookId={book.id} volume={volume} />
 
         <section id="my-shelf" className="panel flex scroll-mt-4 flex-col gap-[18px]">
           <h2 className="title-card">My shelf</h2>
@@ -271,6 +264,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             <p className="hint">Put the book on a shelf to keep your progress, a rating and notes for it.</p>
           )}
         </section>
+        <Link href={`/admin/books/${encodeURIComponent(book.id)}`} className="link self-start text-sm">
+          Uploads and narration for this book, in Admin
+        </Link>
       </aside>
     </div>
       <Suspense fallback={<SimilarBooksLoading />}>

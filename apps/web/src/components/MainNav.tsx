@@ -7,7 +7,6 @@ import { Icon } from "@/components/Icon";
 const LINKS = [
   { href: "/", label: "Shelves", on: (path: string) => path === "/" },
   { href: "/search", label: "Search", on: (path: string) => path.startsWith("/search") },
-  { href: "/narration", label: "Narration", on: (path: string) => path.startsWith("/narration") },
   { href: "/admin", label: "Admin", on: (path: string) => path.startsWith("/admin") },
 ];
 

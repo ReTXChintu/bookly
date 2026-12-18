@@ -92,7 +92,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <p className="max-w-[46ch] text-[15px] leading-normal text-muted">
             Find a book to put on a shelf
             {connected ? "." : (
-              <>, or <Link href="/admin" className="link">connect Google Play Books</Link> to bring in your library.</>
+              <>, or <Link href="/admin/settings" className="link">connect Google Play Books</Link> to bring in your library.</>
             )}
           </p>
         </div>
@@ -132,16 +132,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <div className="flex flex-wrap gap-2.5">
           {connected ? (
             <form action={syncPlayAction}>
+              <input type="hidden" name="back" value="/" />
               <SubmitButton className="btn" pendingLabel="Syncing…">
                 <Icon name="sync" size={18} />
                 Sync now
               </SubmitButton>
             </form>
           ) : null}
-          <Link href="/admin#narrate" className="btn">
-            <Icon name="upload" size={18} />
-            Upload an EPUB
-          </Link>
           <Link href="/search" className="btn btn-primary font-semibold">
             <Icon name="plus" size={18} />
             Find a book

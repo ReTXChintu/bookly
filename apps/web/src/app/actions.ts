@@ -48,12 +48,12 @@ export async function logoutAction(): Promise<void> {
 
 export async function changePasswordAction(form: FormData): Promise<void> {
   await requireUser();
-  if (!checkPassword(text(form, "current"))) redirect("/admin?password=wrong");
+  if (!checkPassword(text(form, "current"))) redirect("/admin/settings?password=wrong");
   const next = text(form, "next");
-  if (next.length < MIN_PASSWORD) redirect("/admin?password=short");
+  if (next.length < MIN_PASSWORD) redirect("/admin/settings?password=short");
   setPassword(next);
   await startSession();
-  redirect("/admin?password=changed");
+  redirect("/admin/settings?password=changed");
 }
 
 // --- shelves ---------------------------------------------------------------
@@ -100,7 +100,8 @@ export async function audioAction(form: FormData): Promise<void> {
     // The narration machine could not be reached; the page shows the unchanged state.
   }
   revalidatePath(`/book/${bookId}`);
-  revalidatePath("/admin");
+  revalidatePath(`/admin/books/${bookId}`);
+  revalidatePath("/admin/narration");
 }
 
 // --- review digest -----------------------------------------------------------
@@ -131,11 +132,13 @@ export async function saveSettingsAction(form: FormData): Promise<void> {
     if (value) setSetting(key, value);
     else if (form.has(`clear_${key}`)) deleteSetting(key);
   }
-  redirect("/admin?saved=1");
+  redirect("/admin/settings?saved=1");
 }
 
-export async function syncPlayAction(): Promise<void> {
+/** From the shelves (`back` is "/") it stays there; from Settings it reports how the sync went. */
+export async function syncPlayAction(form?: FormData): Promise<void> {
   await requireUser();
+  const fromShelves = form ? text(form, "back") === "/" : false;
   let outcome = "done";
   try {
     await syncPlay();
@@ -143,13 +146,13 @@ export async function syncPlayAction(): Promise<void> {
     outcome = "failed"; // the reason is in the sync log shown on the page
   }
   revalidatePath("/");
-  redirect(`/admin?sync=${outcome}`);
+  if (!fromShelves) redirect(`/admin/settings?sync=${outcome}`);
 }
 
 export async function disconnectPlayAction(): Promise<void> {
   await requireUser();
   disconnectPlay();
-  redirect("/admin");
+  redirect("/admin/settings");
 }
 
 // --- training the feed ------------------------------------------------------------
@@ -188,7 +191,8 @@ export async function narrationAction(form: FormData): Promise<void> {
   } catch (error) {
     problem = error instanceof Error ? error.message : "That did not work.";
   }
-  revalidatePath("/narration");
+  revalidatePath("/admin/narration");
+  revalidatePath(`/admin/books/${bookId}`);
   revalidatePath(`/book/${bookId}`);
-  if (problem) redirect(`/narration?problem=${encodeURIComponent(problem)}`);
+  if (problem) redirect(`/admin/narration?problem=${encodeURIComponent(problem)}`);
 }

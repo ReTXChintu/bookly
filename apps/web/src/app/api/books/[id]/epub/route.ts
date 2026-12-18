@@ -10,7 +10,7 @@ const MAX_BYTES = 100 * 1024 * 1024;
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/books/[id]/epub">) {
   if (!(await isSignedIn())) return NextResponse.redirect(here(request, "/login"), 303);
   const { id } = await ctx.params;
-  const back = (result: string) => NextResponse.redirect(here(request, `/book/${id}?audio=${result}`), 303);
+  const back = (result: string) => NextResponse.redirect(here(request, `/admin/books/${encodeURIComponent(id)}?audio=${result}#audiobook`), 303);
   if (!(await loadBook(id))) return new Response("No such book", { status: 404 });
 
   const form = await request.formData();

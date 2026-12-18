@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     as === "app"
       ? NextResponse.redirect(`bookly://auth?error=${reason}`)
       : as === "connect"
-        ? NextResponse.redirect(here(request, `/admin?play=${reason}`))
+        ? NextResponse.redirect(here(request, `/admin/settings?play=${reason}`))
         : NextResponse.redirect(here(request, `/login?google=${reason}`));
 
   if (!mode) return fail("state", "signin");
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
   if (mode === "connect") {
     if (!(await isSignedIn())) return NextResponse.redirect(here(request, "/login"));
-    return NextResponse.redirect(here(request, `/admin?play=${linkGoogle(grant)}`));
+    return NextResponse.redirect(here(request, `/admin/settings?play=${linkGoogle(grant)}`));
   }
 
   if (!acceptGoogleSignIn(grant)) return fail("other-account");

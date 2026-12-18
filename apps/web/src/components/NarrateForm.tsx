@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { audioAction } from "@/app/actions";
 import { Icon } from "@/components/Icon";
@@ -10,7 +9,7 @@ export type NarrateBook = { id: string; title: string; author: string; hasEpub: 
 export type NarrateVoice = { id: string; label: string };
 
 /**
- * Admin's "Narrate a book": choose a book from the shelves, give its EPUB (or
+ * Admin's "Upload an EPUB and narrate it": choose a book from the shelves, give its EPUB (or
  * reuse the one already uploaded) and pick the voice.
  */
 export function NarrateForm({ books, voices, defaultVoice }: { books: NarrateBook[]; voices: NarrateVoice[]; defaultVoice: string }) {
@@ -21,8 +20,7 @@ export function NarrateForm({ books, voices, defaultVoice }: { books: NarrateBoo
   if (!book) {
     return (
       <p className="rounded-[14px] bg-surface-2 px-[18px] py-4 text-[15px] leading-normal text-body">
-        Put a book on a shelf first: <Link href="/search" className="link">find a book</Link>, then come back here or upload its EPUB on the
-        book’s own page.
+        Put a book on a shelf first, or find it with Find any book.
       </p>
     );
   }
@@ -103,7 +101,7 @@ export function NarrateForm({ books, voices, defaultVoice }: { books: NarrateBoo
         </SubmitButton>
         <span className="hint flex-[1_1_240px]">
           {book.busy
-            ? "This book is being narrated now. Cancel it in the list below to start again."
+            ? "This book is being narrated now. Cancel it on the Narration page to start again."
             : "Narration runs on your narration computer, one book at a time. Any audio the book already has is replaced."}
         </span>
       </div>

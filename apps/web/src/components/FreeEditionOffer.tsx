@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { narrationAction } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { DEFAULT_VOICE, VOICES } from "@/lib/audio";
@@ -5,7 +6,7 @@ import { findFreeEdition } from "@/lib/free-editions";
 import type { Book } from "@/lib/types";
 
 /**
- * On a public-domain book's page: its free edition, linked automatically, and a button to narrate
+ * In Admin, on a public-domain book's page: its free edition, linked automatically, and a button to narrate
  * it. Looked up once (a second or two, inside Suspense) and kept; lend-only books show nothing.
  */
 export async function FreeEditionOffer({ book }: { book: Book }) {
@@ -32,7 +33,9 @@ export async function FreeEditionOffer({ book }: { book: Book }) {
         </select>
         <SubmitButton className="btn btn-primary" pendingLabel="Fetching the EPUB…">Narrate it</SubmitButton>
       </form>
-      <p className="hint">It joins the queue on the Narration page, where you can reorder, pause or cancel it.</p>
+      <p className="hint">
+        It joins the queue on the <Link href="/admin/narration" className="link">Narration</Link> page, where you can reorder, pause or cancel it.
+      </p>
     </section>
   );
 }

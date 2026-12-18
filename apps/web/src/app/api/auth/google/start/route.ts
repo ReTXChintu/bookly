@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   if (mode === "connect") {
     if (!(await isSignedIn())) return NextResponse.redirect(here(request, "/login"));
-    if (!playConfigured()) return NextResponse.redirect(here(request, "/admin"));
+    if (!playConfigured()) return NextResponse.redirect(here(request, "/admin/settings"));
   } else if (!googleSignInReady()) {
     return mode === "app"
       ? NextResponse.redirect("bookly://auth?error=not-set-up")
