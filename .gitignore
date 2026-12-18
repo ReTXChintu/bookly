@@ -49,3 +49,6 @@ services/tts/samples/
 
 # Working copies made for parallel agents
 .claude/worktrees/
+
+# Where pnpm narrate reaches the server (scripts/narrate.mjs); local to this computer
+scripts/narrate.local.json

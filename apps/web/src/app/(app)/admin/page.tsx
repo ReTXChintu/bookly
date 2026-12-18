@@ -305,7 +305,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <SubmitButton className="btn btn-lg" pendingLabel="Saving…">Save</SubmitButton>
           <span className="hint flex-[2_1_320px] self-center">
             Books are narrated on that computer over SSH, one at a time. Sentence timings are saved with the audio, so read-along works as soon as a
-            chapter is ready.
+            chapter is ready. If this server cannot reach it, enter <code>laptop</code>: uploaded books then wait until you run{" "}
+            <code>pnpm narrate</code> on your own computer, which narrates them on the Mac and brings the audio here.
           </span>
         </form>
       </section>

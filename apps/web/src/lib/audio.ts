@@ -62,6 +62,15 @@ function host(): string {
   return getSetting("tts_host") ?? "mac-mini";
 }
 
+/**
+ * Narration host "laptop": this server never contacts a narration machine. Uploaded books wait
+ * as queued until `pnpm narrate` on the owner's laptop picks them up, narrates them on the Mac and
+ * brings the tracks here (scripts/narrate.mjs). For a server that cannot reach the Mac itself.
+ */
+export function narratedFromLaptop(): boolean {
+  return host() === "laptop";
+}
+
 /** Book ids go into shell commands and file paths, so only plain ids are accepted. */
 function safeId(bookId: string): string {
   if (!/^[A-Za-z0-9_-]+$/.test(bookId)) throw new Error("Unexpected book id");
@@ -136,6 +145,8 @@ function removeLocalAudio(bookId: string): void {
 }
 
 async function stopRemote(bookId: string): Promise<void> {
+  // From the laptop, the narration script sees the job cancelled and stops it on the Mac itself.
+  if (narratedFromLaptop()) return;
   const dir = remoteDir(bookId);
   await ssh(`kill $(cat ${dir}/runner.pid 2>/dev/null) 2>/dev/null; pkill -f "job.py run ${dir}/" ; true`);
 }
@@ -151,7 +162,7 @@ export async function cancelJob(bookId: string): Promise<void> {
 export async function deleteAudio(bookId: string): Promise<void> {
   const job = jobRow(bookId);
   if (job?.state === "running") await stopRemote(bookId);
-  await ssh(`rm -rf ${remoteDir(bookId)}`).catch(() => undefined); // best effort; the Mac may be off
+  if (!narratedFromLaptop()) await ssh(`rm -rf ${remoteDir(bookId)}`).catch(() => undefined); // best effort; the Mac may be off
   removeLocalAudio(bookId);
   db().prepare("DELETE FROM audio_jobs WHERE book_id = ?").run(bookId);
   fs.rmSync(epubPath(bookId), { force: true });
@@ -227,6 +238,10 @@ let lastProblem: string | undefined;
 /** One pass: update running jobs, then start the next queued one if the machine is free. */
 export async function pump(): Promise<void> {
   if (pumping) return;
+  if (narratedFromLaptop()) {
+    lastProblem = undefined;
+    return;
+  }
   pumping = true;
   try {
     const jobs = db().prepare("SELECT * FROM audio_jobs WHERE state IN ('running', 'queued') ORDER BY created_at").all() as JobRow[];
@@ -303,12 +318,14 @@ export type AudioStatus = {
   minutesLeft?: number;
   /** The EPUB is kept here, so the book can be narrated again in another voice. */
   hasEpub: boolean;
+  /** Queued books are narrated when `pnpm narrate` runs on the owner's laptop. */
+  fromLaptop: boolean;
 };
 
 export function audioStatus(bookId: string): AudioStatus {
   const job = jobRow(bookId);
   const tracksReady = listTracks(bookId).length;
-  if (!job) return { state: "none", percent: 0, tracksReady, tracksTotal: tracksReady, hasEpub: hasEpub(bookId) };
+  if (!job) return { state: "none", percent: 0, tracksReady, tracksTotal: tracksReady, hasEpub: hasEpub(bookId), fromLaptop: narratedFromLaptop() };
   const manifest = job.manifest ? (JSON.parse(job.manifest) as Manifest) : undefined;
   const total = manifest?.tracks.reduce((sum, t) => sum + t.chars, 0) ?? 0;
   const done = manifest?.tracks.reduce((sum, t) => sum + t.done_chars, 0) ?? 0;
@@ -322,6 +339,7 @@ export function audioStatus(bookId: string): AudioStatus {
     minutesLeft:
       job.state === "running" && total > done ? Math.ceil((total - done) / (CHARS_PER_SECOND[job.model] ?? 10) / 60) : undefined,
     hasEpub: hasEpub(bookId),
+    fromLaptop: narratedFromLaptop(),
   };
 }
 

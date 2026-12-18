@@ -8,7 +8,8 @@
     "start": "pnpm --filter web start",
     "lint": "pnpm --filter web lint",
     "release": "release-it",
-    "mobile:analyze": "cd apps/mobile && flutter analyze"
+    "mobile:analyze": "cd apps/mobile && flutter analyze",
+    "narrate": "node scripts/narrate.mjs"
   },
   "packageManager": "pnpm@12.16.1",
   "devDependencies": {

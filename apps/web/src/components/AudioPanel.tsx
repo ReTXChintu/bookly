@@ -121,7 +121,9 @@ export function AudioPanel({ bookId, status, message }: { bookId: string; status
           </div>
           <p className="hint">
             {status.state === "queued"
-              ? "Waiting to start."
+              ? status.fromLaptop
+                ? "Waiting for your laptop: run pnpm narrate in the Bookly folder there."
+                : "Waiting to start."
               : `Narrating: ${status.percent}% · ${status.tracksReady} of ${status.tracksTotal} chapters ready${
                   status.minutesLeft ? ` · ${duration(status.minutesLeft)} left` : ""
                 }`}
