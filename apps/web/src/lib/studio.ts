@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { findUploadCandidates, knownCandidates, downloadUpload, rankCandidates, scoreCandidate } from "./archive-uploads";
+import { findUploadCandidates, knownCandidates, downloadUpload, languageName, rankCandidates, scoreCandidate } from "./archive-uploads";
 import {
   audioStatus,
   cancelJob,
@@ -32,6 +32,7 @@ import {
   type JobBrief,
   type JobState,
   type LibraryItem,
+  type Narrator,
   type Place,
   type Rail,
   type RailItem,
@@ -258,7 +259,7 @@ function badgesFor(row: Pick<Row, "id"> & Partial<Row>, opts: { job?: JobRow; wa
     return out;
   }
   if (access === "public") out.push({ text: "Public domain · free edition likely", tone: "gold" });
-  else if (access && LEND_ONLY.has(access)) out.push({ text: "Lend-only copy · looks for uploads when picked", tone: "none" });
+  else if (access && LEND_ONLY.has(access)) out.push({ text: "Lend-only on Internet Archive", tone: "none" });
   else out.push({ text: "Looks online when picked", tone: "none" });
   return out;
 }
@@ -399,7 +400,7 @@ export async function textOptions(bookId: string, refresh = false): Promise<Text
         id: c.id,
         title: c.title,
         creator: c.creator,
-        language: c.language,
+        language: languageName(c.language),
         downloads: c.downloads,
         bytes: c.bytes,
         textBytes: c.textBytes,
@@ -556,6 +557,19 @@ function charsLeft(job: JobRow): number {
   return textSource(job.book_id)?.chars ?? TYPICAL_CHARS;
 }
 
+/** Who narrates: the Mac over SSH, or the owner's laptop (`pnpm narrate --watch`), and whether it is there. */
+export function narratorState(): Narrator {
+  const laptop = narratedFromLaptop();
+  const seenAt = getSetting("narrator_seen") ?? undefined;
+  return {
+    laptop,
+    host: getSetting("tts_host") ?? "mac-mini",
+    live: laptop && Date.now() - Date.parse(seenAt ?? "1970-01-01") < 3 * 60_000,
+    seenAt,
+    problem: pumpProblem(),
+  };
+}
+
 export function rail(): Rail {
   const jobs = jobRows();
   const books = storedBooks(jobs.map((j) => j.book_id));
@@ -563,9 +577,8 @@ export function rail(): Rail {
     const row = books.get(id);
     return row ? toStudio(row) : { id, title: "Unknown book", author: "", color: bookColor(id) };
   };
-  const laptop = narratedFromLaptop();
-  const seenAt = getSetting("narrator_seen") ?? undefined;
-  const live = laptop && Date.now() - Date.parse(seenAt ?? "1970-01-01") < 3 * 60_000;
+  const narrator = narratorState();
+  const { laptop, live } = narrator;
 
   const item = (job: JobRow, startsIn: number | null): RailItem => {
     const status = audioStatus(job.book_id);
@@ -621,7 +634,7 @@ export function rail(): Rail {
       };
     });
   return {
-    narrator: { laptop, host: getSetting("tts_host") ?? "mac-mini", live, seenAt, problem: pumpProblem() },
+    narrator,
     running,
     queue,
     failed,

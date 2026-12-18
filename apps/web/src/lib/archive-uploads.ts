@@ -586,7 +586,7 @@ export function rankCandidates(list: ScoredCandidate[]): ScoredCandidate[] {
   return [...list].sort((a, b) => b.score - a.score || Number(a.fromScans) - Number(b.fromScans) || b.downloads - a.downloads);
 }
 
-export type UploadPreview = { text?: string; where: "start" | "middle"; reason?: string };
+export type UploadPreview = { text?: string; where: "start" | "early" | "middle"; reason?: string };
 
 /**
  * A short passage of a copy's real text. For a copy made from scans, from the middle of its text
@@ -620,7 +620,7 @@ export async function uploadPreview(id: string): Promise<UploadPreview> {
       } else {
         const text = await readEpubText(bytes);
         const passage = text.drm ? undefined : openingPassage(text);
-        result = passage ? { where: "start", text: passage } : { where: "start", reason: text.drm ? "This EPUB is copy-protected (DRM)." : "No readable paragraphs were found in this EPUB." };
+        result = passage ?? { where: "start", reason: text.drm ? "This EPUB is copy-protected (DRM)." : "No readable paragraphs were found in this EPUB." };
       }
     }
   } else {

@@ -13,7 +13,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/books/[
   const wantsJson = request.nextUrl.searchParams.get("respond") === "json";
   const back = (result: string) =>
     wantsJson
-      ? NextResponse.json({ ok: result === "saved" || result === "removed", result })
+      ? NextResponse.json(result === "saved" || result === "removed" ? { ok: true, result } : { ok: false, result, error: result })
       : NextResponse.redirect(here(request, `/admin/library?book=${encodeURIComponent(id)}&manga=${result}`), 303);
   if (!(await isSignedIn())) return wantsJson ? NextResponse.json({ ok: false, result: "signin" }, { status: 401 }) : NextResponse.redirect(here(request, "/login"), 303);
   if (!(await loadBook(id))) return new Response("No such book", { status: 404 });

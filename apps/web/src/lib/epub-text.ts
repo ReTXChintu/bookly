@@ -105,21 +105,32 @@ export function chapterCount(text: EpubText): number {
 const FRONT_MATTER = /copyright|all rights reserved|isbn|published by|table of contents|acknowledg|dedicat|also by|printed in/i;
 
 /** The first readable paragraphs of the book itself, about `length` characters. */
-export function openingPassage(text: EpubText, length = 520): string | undefined {
-  for (const doc of text.docs) {
-    if (doc.chars < 1500) continue;
-    const head = doc.paragraphs.slice(0, 6).join(" ");
-    if (FRONT_MATTER.test(head) && doc.chars < 6000) continue;
-    const prose = doc.paragraphs.filter((p) => p.length >= 60 && /[a-z]/.test(p));
-    if (!prose.length) continue;
+const CHAPTER_START = /^(chapter|prologue|part)\b[^.]{0,60}$|^(one|1|i)\.?$/i;
+
+/**
+ * A short passage of the book itself. Where a chapter heading ("Chapter 1", "Prologue", "One")
+ * opens the story, its first paragraphs ("start"); otherwise a stretch about an eighth of the way
+ * in ("early"), well past the title pages, praise and copyright notices that open most EPUBs.
+ */
+export function openingPassage(text: EpubText, length = 520): { text: string; where: "start" | "early" } | undefined {
+  const all = text.docs.flatMap((doc) => doc.paragraphs);
+  const total = all.reduce((sum, p) => sum + p.length, 0);
+  const at = all.findIndex((p, i) => CHAPTER_START.test(p.trim()) && all.slice(i + 1, i + 6).join(" ").length > 400 && !FRONT_MATTER.test(all.slice(i + 1, i + 4).join(" ")));
+  if (at >= 0 && at < all.length * 0.5) {
+    const prose = all.slice(at + 1).filter((p) => p.length >= 40);
     let out = "";
     for (const p of prose) {
       out = out ? `${out} ${p}` : p;
       if (out.length >= length) break;
     }
-    return trimPassage(out, length);
+    if (out.length >= 120) return { text: trimPassage(out, length), where: "start" };
   }
-  return undefined;
+  if (total < 2000) return undefined;
+  let skip = total / 8;
+  let from = 0;
+  while (from < all.length && skip > 0) skip -= all[from++].length;
+  const early = middlePassage(all.slice(from, from + 80).join(" "), length);
+  return early ? { text: early, where: "early" } : undefined;
 }
 
 /** Cut a passage at a sentence end near `length`, or at a word with an ellipsis. */
