@@ -444,6 +444,26 @@ class SeriesInfo {
       : 'Book $position in $name';
 }
 
+/// A book's manga or comic volume: one archive of page pictures, read in the page reader.
+class MangaVolume {
+  MangaVolume.fromJson(Map<String, dynamic> j)
+    : pages = (j['pages'] as num).toInt(),
+      rightToLeft = j['direction'] != 'ltr',
+      page = (j['page'] as num? ?? 1).toInt(),
+      version = (j['version'] as num? ?? 0).toInt();
+
+  final int pages;
+
+  /// Manga reads right to left; most comics left to right. Remembered per book on the server.
+  final bool rightToLeft;
+
+  /// The page the reader is on, from 1.
+  final int page;
+
+  /// Changes when the volume is replaced, so pages cached from the old one are not shown.
+  final int version;
+}
+
 /// Everything shown on a book's screen.
 class BookDetail {
   BookDetail.fromJson(this.raw)
@@ -453,6 +473,7 @@ class BookDetail {
       digestAvailable = raw['digestAvailable'] as bool? ?? false,
       opinions = raw['opinions'] == null ? null : Opinions.fromJson(raw['opinions'] as Map<String, dynamic>),
       series = raw['series'] == null ? null : SeriesInfo.fromJson(raw['series'] as Map<String, dynamic>),
+      manga = raw['manga'] == null ? null : MangaVolume.fromJson(raw['manga'] as Map<String, dynamic>),
       audio = AudioStatus.fromJson(raw['audio']['status'] as Map<String, dynamic>),
       tracks = (raw['audio']['tracks'] as List).map((t) => Track.fromJson(t as Map<String, dynamic>)).toList(),
       start = raw['audio']['start'] == null
@@ -475,6 +496,9 @@ class BookDetail {
 
   /// The series the book is in; null when it is in none, or the server has not looked it up yet.
   final SeriesInfo? series;
+
+  /// The book's manga or comic volume; null when it has none (or the server is older).
+  final MangaVolume? manga;
   final AudioStatus audio;
   final List<Track> tracks;
   final StartPoint? start;
@@ -688,6 +712,16 @@ class Api {
   Future<void> saveListening(String id, int track, double position) async {
     await _write('PUT', '/api/v1/books/$id/listening', {'track': track, 'position': position});
   }
+
+  /// Remembers the page reached in a manga or comic volume (from 1), and the reading direction.
+  Future<void> saveMangaPage(String id, int page, {required bool rightToLeft}) async {
+    await _write('PUT', '/api/v1/books/$id/manga', {'page': page, 'direction': rightToLeft ? 'rtl' : 'ltr'});
+  }
+
+  /// One page of a book's volume, from 1. The token rides in the URL so the address alone loads it,
+  /// and the version makes it the image cache's key for that file.
+  Uri mangaPageUri(String bookId, int page, {int version = 0}) =>
+      Uri.parse('$baseUrl/api/manga/$bookId/$page?token=${Uri.encodeQueryComponent(token)}&v=$version');
 
   /// The token rides in the URL because the audio player cannot send headers.
   Uri audioUri(String bookId, int track, {int version = 0}) =>
