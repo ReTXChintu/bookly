@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { checkPassword, endSession, hasPassword, requireUser, setPassword, startSession } from "@/lib/auth";
 import { loadBook, removeFromShelf, setMyRating, setNotes, setProgress, setStatus, getShelfEntry } from "@/lib/books";
 import { cancelJob, DEFAULT_VOICE, deleteAudio, isVoice, moveJob, pauseJob, queueFromEpub, renarrate, resumeJob } from "@/lib/audio";
-import { queueFreeEdition } from "@/lib/narration";
+import { queueArchiveUpload, queueFreeEdition } from "@/lib/narration";
 import { deleteSetting, setSetting } from "@/lib/db";
 import { digestErrorMessage, generateDigest } from "@/lib/digest";
 import { disconnectPlay, syncPlay } from "@/lib/play";
@@ -183,7 +183,7 @@ export async function feedbackAction(form: FormData): Promise<void> {
 
 // --- narration control ---------------------------------------------------------------
 
-/** The Narration page's buttons: narrate (from an upload or a free edition), pause, resume, move, cancel. */
+/** The Narration page's buttons: narrate (an upload, a free edition or an Internet Archive upload), pause, resume, move, cancel. */
 export async function narrationAction(form: FormData): Promise<void> {
   await requireUser();
   const bookId = text(form, "bookId");
@@ -193,6 +193,7 @@ export async function narrationAction(form: FormData): Promise<void> {
   let problem = "";
   try {
     if (intent === "narrate-free") await queueFreeEdition(bookId, model);
+    else if (intent === "narrate-archive") await queueArchiveUpload(bookId, text(form, "item"), model);
     else if (intent === "narrate-upload") queueFromEpub(bookId, model);
     else if (intent === "pause") await pauseJob(bookId);
     else if (intent === "resume") resumeJob(bookId);

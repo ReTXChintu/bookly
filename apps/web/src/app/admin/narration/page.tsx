@@ -16,14 +16,19 @@ function voiceName(id?: string): string {
 function Row({ item, children, detail }: { item: { book: NarrationItem["book"] }; children?: React.ReactNode; detail: React.ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border py-3.5 first:border-t-0">
-      <Link href={`/admin/books/${encodeURIComponent(item.book.id)}`} className="flex min-w-0 flex-[1_1_320px] items-center gap-3.5">
-        <Cover book={item.book} size="sm" className="w-11 shrink-0" />
+      {/* Only the cover and title are links: the detail line can hold links of its own. */}
+      <div className="flex min-w-0 flex-[1_1_320px] items-center gap-3.5">
+        <Link href={`/admin/books/${encodeURIComponent(item.book.id)}`} tabIndex={-1} aria-hidden="true" className="w-11 shrink-0">
+          <Cover book={item.book} size="sm" />
+        </Link>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold">{item.book.title}</span>
+          <Link href={`/admin/books/${encodeURIComponent(item.book.id)}`} className="truncate font-semibold hover:underline">
+            {item.book.title}
+          </Link>
           <span className="truncate text-sm text-muted">{item.book.authors.join(", ") || "Unknown author"}</span>
           <span className="text-[13px] text-muted">{detail}</span>
         </span>
-      </Link>
+      </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </li>
   );
@@ -45,14 +50,15 @@ function NarrateButton({ item }: { item: ReadyItem }) {
   return (
     <form action={narrationAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="bookId" value={item.book.id} />
-      <input type="hidden" name="intent" value={item.from === "free" ? "narrate-free" : "narrate-upload"} />
+      <input type="hidden" name="intent" value={item.from === "free" ? "narrate-free" : item.from === "archive" ? "narrate-archive" : "narrate-upload"} />
+      {item.upload ? <input type="hidden" name="item" value={item.upload.id} /> : null}
       <label className="sr-only" htmlFor={`voice-${item.book.id}`}>Voice</label>
       <select id={`voice-${item.book.id}`} name="model" defaultValue={DEFAULT_VOICE} className="field h-10 w-auto py-0 text-sm">
         {VOICES.map((v) => (
           <option key={v.id} value={v.id}>{v.label}</option>
         ))}
       </select>
-      <SubmitButton className="btn btn-primary" pendingLabel={item.from === "free" ? "Fetching the EPUB…" : "Adding…"}>
+      <SubmitButton className="btn btn-primary" pendingLabel={item.from === "upload" ? "Adding…" : "Fetching the EPUB…"}>
         Narrate
       </SubmitButton>
     </form>
@@ -180,8 +186,9 @@ export default async function NarrationPage({ searchParams }: PageProps<"/admin/
             count={n.ready.length}
             hint={
               <>
-                Books whose EPUB you uploaded, and books on your shelves with a free public-domain edition (Project Gutenberg or Internet Archive). To add
-                another, upload its EPUB under <Link href="/admin/books" className="link">Books</Link>.
+                Books whose EPUB you uploaded, and books on your shelves with a free public-domain edition (Project Gutenberg or Internet Archive) or,
+                failing that, an EPUB an Internet Archive member uploaded. To add another, upload its EPUB under{" "}
+                <Link href="/admin/books" className="link">Books</Link>.
               </>
             }
           >
@@ -198,6 +205,14 @@ export default async function NarrationPage({ searchParams }: PageProps<"/admin/
                     detail={
                       item.from === "upload" ? (
                         "Your uploaded EPUB"
+                      ) : item.upload ? (
+                        <>
+                          Internet Archive upload:{" "}
+                          <a href={item.upload.pageUrl} target="_blank" rel="noreferrer" className="underline">
+                            {item.upload.title}
+                          </a>{" "}
+                          · <Link href={`/admin/books/${encodeURIComponent(item.book.id)}#archive`} className="underline">other copies</Link>
+                        </>
                       ) : (
                         <>
                           Free edition:{" "}

@@ -35,7 +35,9 @@ def read_sections(epub_path):
     sections = []
     for idref, _linear in book.spine:
         item = book.get_item_with_id(idref)
-        if item is None or item.get_type() != ebooklib.ITEM_DOCUMENT:
+        # Internet Archive's EPUBs label their pages text/html, which ebooklib does not count as pages.
+        is_page = item is not None and (item.get_type() == ebooklib.ITEM_DOCUMENT or item.media_type == "text/html")
+        if not is_page:
             continue
         soup = BeautifulSoup(item.get_content(), "html.parser")
         for junk in soup(["script", "style", "sup", "nav"]):

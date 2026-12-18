@@ -94,6 +94,45 @@ def split_stream(lines, loose):
     return chapters
 
 
+# "CHAPTER 3" or "Chapter Three" inside the running text of a scanned book.
+NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty"
+# Case matters for the word "Chapter" (so "the next chapter" in a sentence is not a cut), not for the number.
+CHAPTER_MARK = re.compile(rf"\b(?:CHAPTER|Chapter)\s+(\d{{1,3}}\b|[IVXLC]{{1,7}}\b|(?i:{NUMBER_WORDS})\b)")
+PARAGRAPH_CHARS = 700
+
+
+def scanned_layout(sections):
+    """Internet Archive's EPUBs made from scans: a file per printed page, each page one block of text."""
+    return len(sections) > 20 and sum(1 for section in sections if len(section) <= 2) / len(sections) > 0.8
+
+
+def split_pages(sections):
+    """Chapters of a book laid out a page per file: the pages joined (sentences run across them),
+    cut at each "CHAPTER n", and paragraphs rebuilt at sentence ends. What comes before the first
+    chapter (praise, copyright, contents) is left out; so are contents entries, which are tiny."""
+    text = re.sub(r"\s+", " ", " ".join(t for section in sections for t, _ in section)).strip()
+    marks = list(CHAPTER_MARK.finditer(text))
+    pieces = []
+    for i, mark in enumerate(marks):
+        body = text[mark.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)].strip()
+        if len(body) >= 300:
+            pieces.append((f"Chapter {mark.group(1).title() if mark.group(1).isalpha() else mark.group(1)}", body))
+    if not pieces:  # no chapter marks: the whole text, cut into tracks by plan_tracks
+        pieces = [(None, text)]
+    chapters = []
+    for title, body in pieces:
+        paragraphs, current = [], ""
+        for sentence in narrate.split_sentences(body):
+            if current and len(current) + len(sentence) > PARAGRAPH_CHARS:
+                paragraphs.append(current)
+                current = ""
+            current = f"{current} {sentence}".strip()
+        if current:
+            paragraphs.append(current)
+        chapters.append((title, paragraphs))
+    return chapters
+
+
 def split_chapters(sections):
     """Return [(title, [paragraph, ...])] with front and back matter dropped."""
     sizes = [sum(len(t) for t, _ in section) for section in sections]
@@ -101,7 +140,9 @@ def split_chapters(sections):
     flat = len(sections) <= 5 and sum(sizes) / len(sections) > 40_000
 
     chapters = []
-    if flat:
+    if scanned_layout(sections):
+        chapters = split_pages(sections)
+    elif flat:
         lines = [
             (t, h) for section in sections for t, h in section
             # A contents page repeats chapter openings and trails off with "…".

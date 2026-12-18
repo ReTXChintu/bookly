@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ArchiveUploads } from "@/components/ArchiveUploads";
 import { AudioAdminPanel } from "@/components/AudioAdminPanel";
 import { Cover } from "@/components/BookCard";
 import { FreeEditionOffer } from "@/components/FreeEditionOffer";
@@ -10,7 +11,7 @@ import { audioStatus } from "@/lib/audio";
 import { getShelfEntry, loadBook } from "@/lib/books";
 import { getVolume } from "@/lib/manga";
 
-/** Everything Admin does for one book: its EPUB and narration, its free edition, its manga volume. */
+/** Everything Admin does for one book: its EPUB and narration, its free edition or Internet Archive uploads, its manga volume. */
 export default async function AdminBookPage({ params, searchParams }: PageProps<"/admin/books/[id]">) {
   const { id } = await params;
   const { audio, manga } = await searchParams;
@@ -43,9 +44,14 @@ export default async function AdminBookPage({ params, searchParams }: PageProps<
         <div className="flex min-w-0 flex-col gap-5">
           <AudioAdminPanel bookId={book.id} status={status} message={typeof audio === "string" ? audio : undefined} />
           {status.state === "none" || status.state === "cancelled" ? (
-            <Suspense fallback={null}>
-              <FreeEditionOffer book={book} />
-            </Suspense>
+            <>
+              <Suspense fallback={null}>
+                <FreeEditionOffer book={book} />
+              </Suspense>
+              <Suspense fallback={<p className="hint">Looking for this book on Internet Archive…</p>}>
+                <ArchiveUploads book={book} />
+              </Suspense>
+            </>
           ) : null}
         </div>
         <MangaAdminPanel bookId={book.id} volume={getVolume(book.id)} message={typeof manga === "string" ? manga : undefined} />
