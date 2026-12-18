@@ -7,7 +7,7 @@ import 'stores.dart' show FeedSource;
 /// Only in a debug build started with `--dart-define=FAKE_FEED=true`; never in a release.
 const fakeFeed = bool.fromEnvironment('FAKE_FEED');
 
-class FakeFeed implements FeedSource {
+class FakeFeed extends FeedSource {
   static const _books = [
     ('The Name of the Wind', 'Patrick Rothfuss', '9780756404741', 'Fantasy', 4.52, 1240),
     ('Mistborn', 'Brandon Sanderson', '9780765311788', 'Fantasy', 4.47, 980),

@@ -390,6 +390,8 @@ class _MangaScreenState extends State<MangaScreen> with WidgetsBindingObserver {
                 overlayColor: Color(0x40F5B544),
                 thumbShape: RoundSliderThumbShape(enabledThumbRadius: 9, elevation: 0, pressedElevation: 0),
                 overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
+                activeTickMarkColor: Colors.transparent,
+                inactiveTickMarkColor: Colors.transparent,
               ),
               child: Slider(
                 padding: const EdgeInsets.symmetric(vertical: 14),

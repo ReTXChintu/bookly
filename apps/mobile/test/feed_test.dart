@@ -13,7 +13,7 @@ Book _book(String id, {Map<String, dynamic>? ratings, Map<String, dynamic>? best
 });
 
 /// A feed source that hands out numbered books, for the store's own logic.
-class _Numbers implements FeedSource {
+class _Numbers extends FeedSource {
   int served = 0;
   final votes = <String, String?>{};
 

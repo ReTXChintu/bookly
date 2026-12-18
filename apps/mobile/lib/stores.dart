@@ -88,9 +88,12 @@ abstract class FeedSource {
   Future<FeedPage> page({required String genre, String? cursor, required int limit});
   Future<FeedGenres> genres();
   Future<void> vote(String bookId, String? vote);
+
+  /// Books like [book] for its "Because you liked" strip; null to take them from the next page instead.
+  Future<List<FeedItem>?> picksLike(Book book) async => null;
 }
 
-class ServerFeed implements FeedSource {
+class ServerFeed extends FeedSource {
   ServerFeed(this.api);
   final Api api;
 
@@ -106,7 +109,7 @@ class ServerFeed implements FeedSource {
 
 /// The feed made from `/api/v1/suggestions`, for a server older than `/api/v1/feed`: each page is one of
 /// its genres' rows, then a second look at the books not voted on, round and round.
-class LegacyFeed implements FeedSource {
+class LegacyFeed extends FeedSource {
   LegacyFeed(this.api);
   final Api api;
 
@@ -178,6 +181,13 @@ class LegacyFeed implements FeedSource {
       if (items.isNotEmpty) return FeedPage(items, '$at', divider);
     }
     return FeedPage(const [], '$at', divider);
+  }
+
+  /// The older server has no ranking to lean on, so the strip shows the book's similar books.
+  @override
+  Future<List<FeedItem>?> picksLike(Book book) async {
+    final books = await api.similar(book.id);
+    return [for (final b in books) FeedItem(book: b, reason: 'Like ${book.title}', rating: b.best)];
   }
 
   @override
@@ -301,8 +311,9 @@ class FeedStore extends ChangeNotifier {
       liked = g.liked;
       _notify();
     } on ApiException catch (e) {
-      if (e.status == 404 && !legacy) {
-        _goLegacy();
+      // An older server: the genres and the first page both find that out, in either order.
+      if (e.status == 404 && source is ServerFeed) {
+        if (!legacy) _goLegacy();
         await _loadGenres();
       }
     } catch (_) {
@@ -356,10 +367,12 @@ class FeedStore extends ChangeNotifier {
       _emptyPages = entries.length > before ? 0 : _emptyPages + 1;
     } on ApiException catch (e) {
       if (generation != _generation) return;
-      if (e.status == 404 && !legacy) {
-        _goLegacy();
+      if (e.status == 404 && source is ServerFeed) {
+        if (!legacy) {
+          _goLegacy();
+          unawaited(_loadGenres());
+        }
         loading = false;
-        unawaited(_loadGenres());
         await loadMore(first: true);
         return;
       }
@@ -429,12 +442,17 @@ class FeedStore extends ChangeNotifier {
     if (source == null) return;
     final generation = _generation;
     try {
-      final page = await _serial(() => source.page(genre: genre, cursor: _cursor, limit: 3));
+      var picks = await source.picksLike(book);
+      if (picks == null) {
+        final page = await _serial(() => source.page(genre: genre, cursor: _cursor, limit: 3));
+        if (generation != _generation) return;
+        _cursor = page.nextCursor;
+        picks = page.items;
+      }
       if (generation != _generation) return;
-      _cursor = page.nextCursor;
       final inFeed = {for (final e in entries.whereType<FeedBook>()) e.item.book.id};
       strip.items = [
-        for (final i in page.items)
+        for (final i in picks)
           if (!inFeed.contains(i.book.id) && i.book.id != book.id) i,
       ].take(3).toList();
       if (strip.items!.isEmpty) strips.remove(book.id);

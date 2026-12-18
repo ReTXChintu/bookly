@@ -603,7 +603,8 @@ class _BookScreenState extends State<BookScreen> {
       children: [
         LayoutBuilder(
           builder: (context, box) {
-            final columns = sources.length >= 3 ? 3 : sources.length;
+            // Three across, as in the design, however many sources there are.
+            const columns = 3;
             final width = (box.maxWidth - 8 * (columns - 1)) / columns;
             return Wrap(
               spacing: 8,
