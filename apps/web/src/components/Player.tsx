@@ -337,8 +337,8 @@ export default function Player({ bookId, title, author, coverUrl, voice, tracks,
         <p className="text-xs font-extrabold tracking-[0.14em] text-violet uppercase">Listening · read along</p>
       </div>
 
-      <div className="mt-3.5 flex flex-wrap items-start gap-9">
-        <section aria-label="Player" className="flex max-w-[560px] min-w-0 flex-[1_1_360px] flex-col items-center text-center">
+      <div className="mt-3.5 flex flex-col gap-9 lg:grid lg:grid-cols-[minmax(340px,520px)_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:gap-y-7">
+        <section aria-label="Player" className="flex w-full max-w-[560px] min-w-0 flex-col items-center self-center text-center lg:col-start-1 lg:row-start-1">
           <div className="rise relative mt-2.5 w-[min(300px,58vw)]">
             <CoverGlow url={coverUrl} seed={title} opacity={playing ? 0.85 : 0.6} />
             <Cover book={{ title, coverUrl, authors: [author] }} size="lg" className="relative" />
@@ -409,72 +409,9 @@ export default function Player({ bookId, title, author, coverUrl, voice, tracks,
             </button>
           </div>
 
-          <div className="rise mt-[26px] flex w-full flex-col gap-4 text-left" style={{ "--i": 6 } as CSSProperties}>
-            <div>
-              <p className="mb-2 text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase">Speed</p>
-              <div role="group" aria-label="Playback speed" className="flex flex-wrap gap-1.5">
-                {SPEEDS.map((speed) => (
-                  <button key={speed} type="button" aria-pressed={player.speed === speed} onClick={() => setSpeed(speed)} className={`${chip(player.speed === speed)} min-w-14`}>
-                    {speed}×
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="mb-2 text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase">
-                Sleep timer · <span className="font-semibold tracking-[0.04em] text-body normal-case">{sleepLabel}</span>
-              </p>
-              <div role="group" aria-label="Sleep timer" className="flex flex-wrap gap-1.5">
-                {SLEEPS.map((sleep) => (
-                  <button key={sleep.id} type="button" aria-pressed={player.sleep === sleep.id} onClick={() => setSleep(sleep.id)} className={chip(player.sleep === sleep.id)}>
-                    {sleep.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <p className="text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase">Chapters · {span(totalSeconds)}</p>
-                <span className="text-xs text-muted tabular-nums">
-                  {Math.round((heard / totalSeconds) * 100)}% · {span(totalSeconds - heard)} left
-                </span>
-              </div>
-              <ol aria-label="Chapters" className="thin-scroll max-h-[280px] overflow-y-auto rounded-[14px] border border-border bg-surface p-1.5">
-                {tracks.map((t, i) => {
-                  const on = t.index === track.index;
-                  return (
-                    <li key={t.index}>
-                      <button
-                        type="button"
-                        onClick={() => (mine ? goTo(t.index) : load({ bookId, title, author, coverUrl, voice, tracks }, start, { track: t.index, play: true }))}
-                        aria-current={on ? "true" : undefined}
-                        className={`flex min-h-[46px] w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition hover:bg-surface-2 ${on ? "bg-violet-soft" : ""}`}
-                      >
-                        <span className="w-6 text-xs font-bold text-muted tabular-nums">{i + 1}</span>
-                        <span className={`min-w-0 flex-1 truncate text-sm ${on ? "font-bold text-violet" : "font-semibold text-foreground"}`}>{t.title}</span>
-                        {on ? <Equalizer on={playing} height={12} /> : null}
-                        <span className="text-xs text-muted tabular-nums">{clock(t.seconds)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-              {notice ? <p className="mt-2 text-xs text-muted">{notice}</p> : null}
-            </div>
-            <dl className="hidden grid-cols-[72px_1fr] items-center gap-x-3 gap-y-2 text-sm text-body lg:grid">
-              <dt><kbd>Space</kbd></dt>
-              <dd>Play or pause</dd>
-              <dt><kbd>Left</kbd></dt>
-              <dd>Back 15 seconds</dd>
-              <dt><kbd>Right</kbd></dt>
-              <dd>Forward 30 seconds</dd>
-              <dt><kbd>F</kbd></dt>
-              <dd>Follow the voice again</dd>
-            </dl>
-          </div>
         </section>
 
-        <section aria-labelledby="read-along" className="relative min-w-0 flex-[2_1_480px] overflow-hidden rounded-[20px] border border-border" style={{ background: page.bg }}>
+        <section aria-labelledby="read-along" className="relative min-w-0 overflow-hidden rounded-[20px] border border-border lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1" style={{ background: page.bg }}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-[22px] py-4">
             <div className="min-w-0">
               <h2 id="read-along" className="eyebrow">Read along · {track.title}</h2>
@@ -579,6 +516,70 @@ export default function Player({ bookId, title, author, coverUrl, voice, tracks,
             </button>
           ) : null}
         </section>
+
+        <div className="rise flex w-full max-w-[560px] flex-col gap-4 text-left lg:col-start-1 lg:row-start-2" style={{ "--i": 6 } as CSSProperties}>
+          <div>
+            <p className="mb-2 text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase">Speed</p>
+            <div role="group" aria-label="Playback speed" className="flex flex-wrap gap-1.5">
+              {SPEEDS.map((speed) => (
+                <button key={speed} type="button" aria-pressed={player.speed === speed} onClick={() => setSpeed(speed)} className={`${chip(player.speed === speed)} min-w-14`}>
+                  {speed}×
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase">
+              Sleep timer · <span className="font-semibold tracking-[0.04em] text-body normal-case">{sleepLabel}</span>
+            </p>
+            <div role="group" aria-label="Sleep timer" className="flex flex-wrap gap-1.5">
+              {SLEEPS.map((sleep) => (
+                <button key={sleep.id} type="button" aria-pressed={player.sleep === sleep.id} onClick={() => setSleep(sleep.id)} className={chip(player.sleep === sleep.id)}>
+                  {sleep.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <p className="text-[11px] font-extrabold tracking-[0.14em] text-muted uppercase">Chapters · {span(totalSeconds)}</p>
+              <span className="text-xs text-muted tabular-nums">
+                {Math.round((heard / totalSeconds) * 100)}% · {span(totalSeconds - heard)} left
+              </span>
+            </div>
+            <ol aria-label="Chapters" className="thin-scroll max-h-[280px] overflow-y-auto rounded-[14px] border border-border bg-surface p-1.5">
+              {tracks.map((t, i) => {
+                const on = t.index === track.index;
+                return (
+                  <li key={t.index}>
+                    <button
+                      type="button"
+                      onClick={() => (mine ? goTo(t.index) : load({ bookId, title, author, coverUrl, voice, tracks }, start, { track: t.index, play: true }))}
+                      aria-current={on ? "true" : undefined}
+                      className={`flex min-h-[46px] w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition hover:bg-surface-2 ${on ? "bg-violet-soft" : ""}`}
+                    >
+                      <span className="w-6 text-xs font-bold text-muted tabular-nums">{i + 1}</span>
+                      <span className={`min-w-0 flex-1 truncate text-sm ${on ? "font-bold text-violet" : "font-semibold text-foreground"}`}>{t.title}</span>
+                      {on ? <Equalizer on={playing} height={12} /> : null}
+                      <span className="text-xs text-muted tabular-nums">{clock(t.seconds)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            {notice ? <p className="mt-2 text-xs text-muted">{notice}</p> : null}
+          </div>
+          <dl className="hidden grid-cols-[72px_1fr] items-center gap-x-3 gap-y-2 text-sm text-body lg:grid">
+            <dt><kbd>Space</kbd></dt>
+            <dd>Play or pause</dd>
+            <dt><kbd>Left</kbd></dt>
+            <dd>Back 15 seconds</dd>
+            <dt><kbd>Right</kbd></dt>
+            <dd>Forward 30 seconds</dd>
+            <dt><kbd>F</kbd></dt>
+            <dd>Follow the voice again</dd>
+          </dl>
+        </div>
       </div>
     </div>
   );

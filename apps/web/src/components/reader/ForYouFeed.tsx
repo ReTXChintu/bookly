@@ -357,7 +357,7 @@ export function ForYouFeed({ genres, liked: initialLiked, hidden: initialHidden 
   const rounds = 1 + rows.filter((row) => row.kind === "divider" && row.title === "Worth a second look").length;
   const cards = rows.filter((row) => row.kind === "card" && !hidden.includes(row.item.book.id)).length;
   const chip = (on: boolean) =>
-    `min-h-10 rounded-full border px-4 text-[13px] font-bold transition hover:brightness-125 active:scale-[0.97] ${
+    `min-h-10 shrink-0 rounded-full border px-4 text-[13px] font-bold transition hover:brightness-125 active:scale-[0.97] ${
       on ? "border-accent bg-accent text-accent-contrast" : "border-white/12 bg-surface text-body"
     }`;
 
@@ -380,7 +380,7 @@ export function ForYouFeed({ genres, liked: initialLiked, hidden: initialHidden 
           </div>
         ) : null}
       </div>
-      <div role="group" aria-label="Feed genre" className="mt-[18px] flex flex-wrap gap-2">
+      <div role="group" aria-label="Feed genre" className="thin-scroll -mx-4 mt-[18px] flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         <button type="button" aria-pressed={choice === FOR_YOU} onClick={() => pick(FOR_YOU)} className={chip(choice === FOR_YOU)}>
           For you
         </button>
@@ -431,7 +431,7 @@ export function ForYouFeed({ genres, liked: initialLiked, hidden: initialHidden 
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent-soft text-accent">
                     <Glyph name="thumbUp" size={18} fill="var(--accent)" />
                   </span>
-                  <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em]">Because you liked {row.title}</h3>
+                  <h3 className="font-display text-lg font-semibold tracking-[-0.02em] sm:text-[22px]">Because you liked {row.title}</h3>
                   <span className="text-[13px] text-body">
                     {row.picks.length} {row.picks.length === 1 ? "pick" : "picks"} that share its author or genres
                   </span>
