@@ -1,29 +1,30 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { notFound } from "next/navigation";
 import { shelfAction } from "@/app/actions";
 import { AudioPanel } from "@/components/AudioPanel";
 import { Cover } from "@/components/BookCard";
 import { DigestPanel } from "@/components/DigestPanel";
-import { Icon } from "@/components/Icon";
 import { MangaPanel } from "@/components/MangaPanel";
+import { MyShelf } from "@/components/reader/MyShelf";
 import { SubmitButton } from "@/components/SubmitButton";
-import { OpinionsPanel } from "@/components/OpinionsPanel";
+import { CriticsSection, OpenLibraryCards, OpinionsPanel } from "@/components/OpinionsPanel";
 import { SeriesLine, SeriesPanel } from "@/components/SeriesPanel";
 import { SimilarBooks, SimilarBooksLoading } from "@/components/SimilarBooks";
-import { SHELF_NAMES, SOURCE_NAMES, ago, plural, ratingsOf, stars } from "@/components/format";
-import { audioStatus } from "@/lib/audio";
+import { SHELF_NAMES, SOURCE_NAMES, plural, ratingsOf } from "@/components/format";
+import { CoverGlow } from "@/components/reader/CoverGlow";
+import { Glyph } from "@/components/reader/Glyph";
+import { score } from "@/components/reader/RatingLine";
+import { VOICES, audioStatus } from "@/lib/audio";
 import { getShelfEntry, loadBook } from "@/lib/books";
 import { claudeConfigured, getDigest } from "@/lib/digest";
+import { knownAccess } from "@/lib/free-editions";
 import { getVolume } from "@/lib/manga";
 import { loadOpinions } from "@/lib/opinions";
-import type { ShelfStatus } from "@/lib/types";
+import { bestRating } from "@/lib/ratings";
+import { plainText } from "@/lib/reader";
 
-const STATUS_LABELS: [ShelfStatus, string][] = [
-  ["want", "Want to read"],
-  ["reading", "Reading"],
-  ["read", "Finished"],
-];
+const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export default async function BookPage({ params }: PageProps<"/book/[id]">) {
   const { id } = await params;
@@ -36,242 +37,210 @@ export default async function BookPage({ params }: PageProps<"/book/[id]">) {
   // Every source that rated the book, the one with the most votes first. Without a connection, what the catalogue gave.
   const ratings = opinions?.ratings.length
     ? opinions.ratings
-    : ratingsOf(book).map((rating) => ({ ...rating, name: SOURCE_NAMES[rating.source], url: undefined as string | undefined }));
-  const best = ratings[0];
-  const percent = shelf ? Math.round(shelf.progress * 100) : 0;
+    : ratingsOf(book).map((rating) => ({ ...rating, name: SOURCE_NAMES[rating.source], url: undefined as string | undefined, stars: undefined }));
+  const best = bestRating(book, opinions ?? null);
   const hasAudio = status.tracksReady > 0;
   const volume = getVolume(book.id);
+  const access = knownAccess(book.id);
+  const voice = VOICES.find((v) => v.id === status.model)?.label.split(" ")[0];
+  const openLibrary = ratings.find((rating) => rating.source === "openlibrary");
+  const description = plainText(book.description) ? book.description!.replace(/<[^>]+>/g, " ").trim() : undefined;
 
-  const facts: [string, string][] = [];
-  if (book.published) facts.push(["Published", book.published.slice(0, 4)]);
-  if (book.pageCount) facts.push(["Length", plural(book.pageCount, "page")]);
-  if (book.categories.length) facts.push(["Genre", book.categories.slice(0, 3).join(", ")]);
-  if (status.hasEpub) facts.push(["File", "EPUB uploaded"]);
-  if (shelf?.owned) facts.push(["Play Books", "In your library"]);
+  const meta = [book.published?.slice(0, 4), book.pageCount ? plural(book.pageCount, "page") : undefined].filter(Boolean).join(" · ");
+  const facts = [
+    access === "public" ? "Free edition: in the public domain, ready to narrate" : access ? "Free edition: none (in copyright)" : undefined,
+    access === "borrowable" || access === "printdisabled" ? "Internet Archive: lend-only" : undefined,
+    status.hasEpub ? "EPUB uploaded" : undefined,
+    shelf?.owned ? "In your Play Books library" : undefined,
+  ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-10">
-    <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
-      {/* The cover and the plain facts */}
-      <div className="flex min-w-0 gap-5 max-lg:w-full lg:flex-[0_0_248px] lg:flex-col">
-        <Cover book={book} size="lg" className="w-[124px] shrink-0 sm:w-[160px] lg:w-[248px]" />
-        {facts.length ? (
-          <dl className="grid content-start gap-x-4 gap-y-2 text-sm lg:grid-cols-[auto_1fr]">
-            {facts.map(([name, value]) => (
-              <div key={name} className="flex flex-col lg:contents">
-                <dt className="text-muted">{name}</dt>
-                <dd className="min-w-0 break-words">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-      </div>
-
-      {/* Title, description, ratings and the review digest */}
-      <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-7">
-        <div className="flex flex-col gap-2">
-          <Link href="/" className="flex min-h-8 items-center gap-1.5 self-start text-sm font-semibold text-muted hover:text-foreground">
-            <Icon name="back" size={16} />
-            Shelves{shelf ? ` · ${SHELF_NAMES[shelf.status]}` : ""}
-          </Link>
-          <h1 className="font-reading text-[32px] leading-[1.08] font-medium text-balance md:text-[46px]">{book.title}</h1>
-          {book.subtitle ? <p className="font-reading text-xl leading-snug text-body">{book.subtitle}</p> : null}
-          {/* "Book 2 of 9 in The Expanse": the series is looked up on the first visit, so it streams in. */}
-          <Suspense fallback={null}>
-            <SeriesLine book={book} />
-          </Suspense>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-            <span className="text-[19px]">
-              {book.authors.length
-                ? book.authors.map((author, i) => (
-                    <span key={author}>
-                      {i > 0 ? ", " : ""}
-                      <Link
-                        href={`/author/${encodeURIComponent(author)}?book=${encodeURIComponent(book.id)}`}
-                        className="underline decoration-border underline-offset-4 hover:decoration-current"
-                      >
-                        {author}
-                      </Link>
-                    </span>
-                  ))
-                : "Unknown author"}
-            </span>
-            {best ? (
-              <span className="flex items-baseline gap-1.5">
-                <span className="font-reading text-[26px] text-accent tabular-nums">{stars(best.average)}</span>
-                <span className="text-sm text-muted">
-                  out of 5 on {best.name}
-                  {ratings.length > 1 ? `, the most-rated of ${ratings.length} sources` : ""}
-                </span>
-              </span>
+    <div className="screen flex flex-col">
+      <section className="relative overflow-hidden border-b border-border px-4 pt-7 pb-10 md:px-8">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full pr-3.5 pl-2 text-sm font-bold text-body transition hover:text-foreground">
+          <Glyph name="left" size={20} />
+          Shelves{shelf ? ` · ${SHELF_NAMES[shelf.status]}` : ""}
+        </Link>
+        <div className="mt-3.5 flex flex-wrap items-end gap-12">
+          <div className="rise relative w-[min(280px,64vw)] shrink-0" style={rise(0)}>
+            <CoverGlow url={book.coverUrl} seed={book.title} />
+            <Cover book={book} size="lg" className="relative" />
+          </div>
+          <div className="min-w-0 flex-[1_1_420px]">
+            <p className="rise eyebrow mb-3" style={rise(1)}>
+              {volume ? `${volume.direction === "rtl" ? "Manga · right to left" : "Comic · left to right"}` : book.categories.slice(0, 3).join(" · ") || "Book"}
+            </p>
+            <h1 className="rise font-display text-[clamp(36px,4.6vw,56px)] leading-[1.04] font-semibold tracking-[-0.02em] text-balance" style={rise(2)}>
+              {book.title}
+            </h1>
+            {book.subtitle ? (
+              <p className="rise mt-2 font-reading text-xl leading-snug text-body" style={rise(2)}>
+                {book.subtitle}
+              </p>
             ) : null}
+            <p className="rise mt-3.5 text-base text-body" style={rise(3)}>
+              {book.authors.length ? "by " : "Unknown author"}
+              {book.authors.map((author, i) => (
+                <span key={author}>
+                  {i > 0 ? ", " : ""}
+                  <Link
+                    href={`/author/${encodeURIComponent(author)}?book=${encodeURIComponent(book.id)}`}
+                    className="font-bold text-accent underline underline-offset-4 hover:text-[#ffd38a]"
+                  >
+                    {author}
+                  </Link>
+                </span>
+              ))}
+              {meta ? ` · ${meta}` : ""}
+            </p>
+            {/* "Book 2 of 9 in The Expanse": the series is looked up on the first visit, so it streams in. */}
+            <div className="mt-1.5">
+              <Suspense fallback={null}>
+                <SeriesLine book={book} />
+              </Suspense>
+            </div>
+            <div className="rise mt-4 flex flex-wrap gap-2" style={rise(4)}>
+              <span className="rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-bold text-accent">
+                {shelf ? (shelf.status === "reading" ? `Reading · ${Math.round(shelf.progress * 100)}%` : SHELF_NAMES[shelf.status]) : "Not on a shelf"}
+              </span>
+              {access === "public" ? (
+                <span className="rounded-full bg-accent px-3 py-1.5 text-xs font-extrabold tracking-[0.06em] text-accent-contrast uppercase">Free edition</span>
+              ) : null}
+              {hasAudio ? (
+                <span className="rounded-full bg-violet-soft px-3 py-1.5 text-[13px] font-bold text-violet">Audiobook{voice ? ` · read by ${voice}` : ""}</span>
+              ) : null}
+            </div>
+
+            {ratings.length ? (
+              <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+                {ratings.map((rating, i) => {
+                  const top = best?.source === rating.source;
+                  return (
+                    <div
+                      key={rating.source}
+                      className={`rise rounded-[14px] border bg-surface px-4 py-3.5 ${top ? "border-[rgba(245,181,68,0.45)]" : "border-border"}`}
+                      style={rise(5 + i)}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[13px] font-bold text-body">
+                          {rating.url ? (
+                            <a href={rating.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
+                              {rating.name}
+                            </a>
+                          ) : (
+                            rating.name
+                          )}
+                          {top ? <span className="ml-2 text-[11px] font-extrabold tracking-[0.1em] text-accent uppercase">Highest</span> : null}
+                        </span>
+                        <span className="font-display text-[26px] font-semibold text-foreground tabular-nums">{score(rating.average)}</span>
+                      </div>
+                      <div className="mt-2 h-[5px] overflow-hidden rounded-[5px] bg-track">
+                        <div className="grow h-full rounded-[5px] bg-accent" style={{ width: `${Math.min(100, (rating.average / 5) * 100)}%`, animationDelay: `${150 + i * 100}ms` }} />
+                      </div>
+                      <span className="mt-1.5 block text-xs text-muted">
+                        {plural(rating.count, "rating")}
+                        {rating.count < 10 ? " · few ratings" : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-6 inline-block rounded-[14px] border border-dashed border-white/14 bg-surface px-4 py-3.5 text-sm text-body">No ratings found for this book yet.</p>
+            )}
+
+            <div className="rise mt-6 flex flex-wrap gap-3" style={rise(8)}>
+              {hasAudio ? (
+                <Link
+                  href={`/listen/${encodeURIComponent(book.id)}`}
+                  className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full bg-violet px-6 text-base font-extrabold text-violet-contrast shadow-[0_14px_34px_-12px_rgba(169,155,255,.7)] transition hover:brightness-110 active:scale-[0.97]"
+                >
+                  <Glyph name="play" size={20} />
+                  Listen and read along
+                </Link>
+              ) : null}
+              {volume ? (
+                <Link
+                  href={`/read/${encodeURIComponent(book.id)}`}
+                  className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full bg-accent px-6 text-base font-extrabold text-accent-contrast transition hover:brightness-110 active:scale-[0.97]"
+                >
+                  <Glyph name="pages" size={20} />
+                  {volume.pageAt ? `Read · page ${volume.page}` : "Start reading"}
+                </Link>
+              ) : null}
+              {!shelf ? (
+                <form action={shelfAction}>
+                  <input type="hidden" name="bookId" value={book.id} />
+                  <input type="hidden" name="intent" value="status" />
+                  <input type="hidden" name="status" value="want" />
+                  <SubmitButton
+                    pendingLabel="Adding…"
+                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-accent px-6 text-base font-extrabold text-accent-contrast transition hover:brightness-110 active:scale-[0.97] disabled:opacity-60"
+                  >
+                    <Glyph name="plus" size={18} />
+                    Add to Want to read
+                  </SubmitButton>
+                </form>
+              ) : null}
+            </div>
           </div>
         </div>
+      </section>
 
-        {book.description ? (
-          <div className="max-w-[68ch] font-reading text-[17px] leading-[1.6] whitespace-pre-line text-body">{book.description}</div>
-        ) : null}
-
-        <Suspense fallback={null}>
-          <SeriesPanel book={book} />
-        </Suspense>
-
-        <section className="flex flex-col gap-3">
-          <h2 className="title-section">Ratings by source</h2>
-          {ratings.length === 0 ? (
-            <p className="rounded-[14px] bg-surface-2 px-[18px] py-4 text-[15px] text-body">No ratings found for this book.</p>
-          ) : (
-            <table className="table-card bg-surface">
-              <thead>
-                <tr>
-                  <th scope="col" className="w-[30%]">Source</th>
-                  <th scope="col" className="w-[16%] text-right!">Rating</th>
-                  <th scope="col" className="max-sm:hidden">Out of 5</th>
-                  <th scope="col" className="w-[26%] text-right!">Ratings counted</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ratings.map((rating, i) => (
-                  <tr key={rating.source}>
-                    <th scope="row" className="font-semibold">
-                      {rating.url ? (
-                        <a href={rating.url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-current">
-                          {rating.name}
-                        </a>
-                      ) : (
-                        rating.name
-                      )}
-                    </th>
-                    <td className={`text-right! font-bold tabular-nums ${i === 0 ? "text-accent" : ""}`}>{stars(rating.average)}</td>
-                    <td className="max-sm:hidden">
-                      <div className="bar" aria-hidden="true">
-                        <div style={{ width: `${Math.min(100, (rating.average / 5) * 100)}%` }} />
-                      </div>
-                    </td>
-                    <td className="text-right! text-muted tabular-nums">{rating.count.toLocaleString("en")}</td>
-                  </tr>
+      <div className="flex flex-wrap items-start gap-8 px-4 pt-9 pb-12 md:px-8">
+        <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-9">
+          <section aria-labelledby="about">
+            <h2 id="about" className="mb-3 font-display text-[28px] font-semibold tracking-[-0.02em]">About the book</h2>
+            {description ? (
+              <p className="max-w-[72ch] font-reading text-[19px] leading-[1.7] whitespace-pre-line text-[#e6e1d8]">{description}</p>
+            ) : (
+              <p className="text-[15px] text-body">No description in the catalogues for this book.</p>
+            )}
+            {book.categories.length ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {book.categories.slice(0, 6).map((category) => (
+                  <span key={category} className="rounded-full bg-surface-2 px-3 py-1.5 text-[13px] text-body">{category}</span>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+              </div>
+            ) : null}
+            {facts.length ? <p className="mt-3.5 text-[13px] text-muted">{facts.join(" · ")}</p> : null}
+          </section>
 
-        <DigestPanel bookId={book.id} digest={getDigest(book.id)} configured={claudeConfigured()} />
+          <Suspense fallback={null}>
+            <SeriesPanel book={book} />
+          </Suspense>
 
-        {opinions ? <OpinionsPanel opinions={opinions} /> : null}
+          <OpenLibraryCards rating={openLibrary} readers={opinions?.readers} />
+
+          {opinions?.reception ? <CriticsSection reception={opinions.reception} /> : null}
+
+          <DigestPanel bookId={book.id} digest={getDigest(book.id)} configured={claudeConfigured()} />
+
+          {opinions ? <OpinionsPanel opinions={opinions} /> : null}
+
+          <Suspense fallback={<SimilarBooksLoading />}>
+            <SimilarBooks book={book} />
+          </Suspense>
+        </div>
+
+        <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5 max-[960px]:order-first">
+          <AudioPanel bookId={book.id} status={status} />
+          <MangaPanel bookId={book.id} volume={volume} />
+          <MyShelf
+            bookId={book.id}
+            title={book.title}
+            shelf={shelf ?? null}
+            follows={hasAudio ? "audio" : volume ? "pages" : null}
+          />
+          <Link
+            href={`/admin/books/${encodeURIComponent(book.id)}`}
+            className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-white/14 px-[18px] py-4 text-[13px] font-semibold text-body transition hover:border-surface-3 hover:text-foreground"
+          >
+            <span>Uploads, narration and the free edition for this book — Admin</span>
+            <Glyph name="out" size={18} />
+          </Link>
+        </aside>
       </div>
-
-      {/* The audiobook and this reader's own shelf */}
-      <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
-        <AudioPanel bookId={book.id} status={status} />
-        <MangaPanel bookId={book.id} volume={volume} />
-
-        <section id="my-shelf" className="panel flex scroll-mt-4 flex-col gap-[18px]">
-          <h2 className="title-card">My shelf</h2>
-
-          <form action={shelfAction}>
-            <input type="hidden" name="bookId" value={book.id} />
-            <input type="hidden" name="intent" value="status" />
-            <div className="grid grid-cols-3 gap-0.5 rounded-[14px] bg-surface-2 p-0.5">
-              {STATUS_LABELS.map(([value, label]) => (
-                <SubmitButton
-                  key={value}
-                  name="status"
-                  value={value}
-                  aria-pressed={shelf?.status === value}
-                  className={`h-11 rounded-xl px-1 text-sm font-semibold transition disabled:opacity-60 ${
-                    shelf?.status === value ? "bg-accent text-accent-contrast" : "text-foreground hover:bg-surface"
-                  }`}
-                >
-                  {label}
-                </SubmitButton>
-              ))}
-            </div>
-          </form>
-
-          {shelf ? (
-            <>
-              <form action={shelfAction} className="flex flex-col gap-2">
-                <input type="hidden" name="bookId" value={book.id} />
-                <input type="hidden" name="intent" value="progress" />
-                <div className="flex justify-between text-sm">
-                  <label htmlFor="percent" className="font-semibold">Progress</label>
-                  <span className="text-muted tabular-nums">{percent}%</span>
-                </div>
-                <div className="bar" aria-hidden="true">
-                  <div style={{ width: `${percent}%` }} />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <input id="percent" name="percent" type="number" min={0} max={100} defaultValue={percent} className="field h-11 w-24" />
-                  <span className="text-sm text-muted">%</span>
-                  <SubmitButton className="btn btn-inset" pendingLabel="Saving…">Save</SubmitButton>
-                </div>
-                <p className="hint">
-                  {hasAudio
-                    ? "Follows the audiobook. You can also set the percentage by hand."
-                    : volume
-                      ? "Follows the pages you read. You can also set the percentage by hand."
-                      : "Set how far you have read."}
-                  {shelf.progressAt ? ` Updated ${ago(shelf.progressAt)}.` : ""}
-                </p>
-              </form>
-
-              <form action={shelfAction} className="flex flex-wrap items-center justify-between gap-x-2">
-                <input type="hidden" name="bookId" value={book.id} />
-                <input type="hidden" name="intent" value="rating" />
-                <span className="text-sm font-semibold">My rating</span>
-                <div className="flex text-accent">
-                  {[1, 2, 3, 4, 5].map((n) => {
-                    const on = Boolean(shelf.myRating && n <= shelf.myRating);
-                    return (
-                      <button
-                        key={n}
-                        type="submit"
-                        name="rating"
-                        value={n}
-                        aria-label={`Rate ${n} star${n === 1 ? "" : "s"}${shelf.myRating === n ? ", current rating" : ""}`}
-                        className={`grid h-11 w-11 place-items-center rounded-[10px] transition hover:bg-surface-2 ${on ? "" : "text-muted"}`}
-                      >
-                        <Icon name={on ? "star" : "starOff"} size={24} />
-                      </button>
-                    );
-                  })}
-                </div>
-                {shelf.myRating ? (
-                  <span className="flex basis-full justify-end">
-                    <button type="submit" name="rating" value="0" className="h-9 px-2 text-[13px] text-muted underline hover:text-foreground">
-                      Clear rating
-                    </button>
-                  </span>
-                ) : null}
-              </form>
-
-              <form action={shelfAction} className="flex flex-col gap-2">
-                <input type="hidden" name="bookId" value={book.id} />
-                <input type="hidden" name="intent" value="notes" />
-                <label htmlFor="notes" className="label">Notes</label>
-                <textarea id="notes" name="notes" rows={4} defaultValue={shelf.notes ?? ""} className="field resize-y font-reading text-base md:text-base" />
-                <SubmitButton className="btn btn-inset self-start" pendingLabel="Saving…">Save notes</SubmitButton>
-              </form>
-
-              <form action={shelfAction} className="border-t border-border pt-1">
-                <input type="hidden" name="bookId" value={book.id} />
-                <input type="hidden" name="intent" value="remove" />
-                <button type="submit" className="min-h-11 text-sm font-semibold text-muted hover:text-danger">Remove from my shelves</button>
-              </form>
-            </>
-          ) : (
-            <p className="hint">Put the book on a shelf to keep your progress, a rating and notes for it.</p>
-          )}
-        </section>
-        <Link href={`/admin/books/${encodeURIComponent(book.id)}`} className="link self-start text-sm">
-          Uploads and narration for this book, in Admin
-        </Link>
-      </aside>
-    </div>
-      <Suspense fallback={<SimilarBooksLoading />}>
-        <SimilarBooks book={book} />
-      </Suspense>
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BookCard } from "@/components/BookCard";
-import { Icon } from "@/components/Icon";
+import type { CSSProperties } from "react";
+import { Glyph } from "@/components/reader/Glyph";
+import { bestRating } from "@/lib/ratings";
 import { ShelfMark } from "@/components/SeriesPanel";
 import { plural } from "@/components/format";
 import { isAuthorKey, loadAuthor, resolveAuthorKey, viewAuthor, type AuthorSort } from "@/lib/authors";
@@ -42,7 +44,7 @@ export default async function AuthorPage({ params, searchParams }: PageProps<"/a
     page = await loadAuthor(asked);
   } catch {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center">
         <h1 className="title-screen">Open Library did not respond</h1>
         <p className="max-w-[46ch] text-[15px] leading-normal text-muted">The author&rsquo;s page could not be loaded. Try again in a moment.</p>
       </div>
@@ -51,111 +53,101 @@ export default async function AuthorPage({ params, searchParams }: PageProps<"/a
   if (!page) notFound();
   const view = viewAuthor(page, sort === "rating" ? "rating" : "readers");
 
-  const facts: [string, string][] = [];
-  facts.push(["Books", plural(view.works.length, "book")]);
-  if (view.onShelves) facts.push(["On your shelves", plural(view.onShelves, "book")]);
-
   return (
-    <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
-      {/* The photo and the plain facts */}
-      <div className="flex min-w-0 gap-5 max-lg:w-full lg:flex-[0_0_248px] lg:flex-col">
-        <div className="aspect-[4/5] w-[124px] shrink-0 overflow-hidden rounded-md bg-surface-2 shadow-[0_18px_40px_var(--cover-shadow)] sm:w-[160px] lg:w-[248px]">
+    <div className="screen px-4 pt-5 pb-12 md:px-8">
+      <Link href={typeof book === "string" ? `/book/${encodeURIComponent(book)}` : "/"} className="inline-flex min-h-11 items-center gap-2 rounded-full pr-3.5 pl-2 text-sm font-bold text-body transition hover:text-foreground">
+        <Glyph name="left" size={20} />
+        {typeof book === "string" ? "Back to the book" : "Shelves"}
+      </Link>
+      <header className="flex flex-wrap items-end gap-x-10 gap-y-6 border-b border-border pt-7 pb-9">
+        <div className="rise relative aspect-[4/5] w-[140px] shrink-0 overflow-hidden rounded-[14px] bg-surface-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,.7)] sm:w-[180px]">
           {view.photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={view.photoUrl} alt={`Photo of ${view.name}`} className="h-full w-full object-cover" />
           ) : (
-            <div className="grid h-full place-items-center bg-[#3d5246] font-reading text-5xl font-medium text-[#f1e6d0] lg:text-7xl" aria-hidden="true">
+            <div className="grid h-full place-items-center bg-surface-3 font-display text-6xl font-semibold text-accent" aria-hidden="true">
               {initials(view.name)}
             </div>
           )}
         </div>
-        <dl className="grid content-start gap-x-4 gap-y-2 text-sm lg:grid-cols-[auto_1fr]">
-          {facts.map(([name, value]) => (
-            <div key={name} className="flex flex-col lg:contents">
-              <dt className="text-muted">{name}</dt>
-              <dd className="min-w-0 break-words">{value}</dd>
-            </div>
-          ))}
-          <div className="flex flex-col lg:contents">
-            <dt className="text-muted">More</dt>
-            <dd className="flex min-w-0 flex-wrap gap-x-3">
-              <a href={view.openLibraryUrl} target="_blank" rel="noreferrer" className="link">Open Library</a>
-              {view.wikipediaUrl ? <a href={view.wikipediaUrl} target="_blank" rel="noreferrer" className="link">Wikipedia</a> : null}
-            </dd>
-          </div>
-        </dl>
-      </div>
+        <div className="min-w-0 flex-[1_1_420px]">
+          <p className="rise text-xs font-extrabold tracking-[0.14em] text-accent uppercase">Author</p>
+          <h1 className="rise mt-2 font-display text-[clamp(48px,8vw,124px)] leading-[0.95] font-semibold tracking-[-0.03em] text-balance" style={{ "--i": 1 } as CSSProperties}>
+            {view.name}
+          </h1>
+          <p className="rise mt-[18px] text-base text-body" style={{ "--i": 2 } as CSSProperties}>
+            {[view.years, plural(view.works.length, "book"), view.onShelves ? `${plural(view.onShelves, "book")} on your shelves` : undefined].filter(Boolean).join(" · ")}
+            {" · "}
+            <a href={view.openLibraryUrl} target="_blank" rel="noreferrer" className="link">Open Library</a>
+            {view.wikipediaUrl ? (
+              <>
+                {" · "}
+                <a href={view.wikipediaUrl} target="_blank" rel="noreferrer" className="link">Wikipedia</a>
+              </>
+            ) : null}
+          </p>
+        </div>
+      </header>
 
-      {/* Name, biography and the books */}
-      <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-7">
-        <div className="flex flex-col gap-2">
-          <Link href="/" className="flex min-h-8 items-center gap-1.5 self-start text-sm font-semibold text-muted hover:text-foreground">
-            <Icon name="back" size={16} />
-            Shelves
-          </Link>
-          <p className="eyebrow">Author</p>
-          <h1 className="font-reading text-[32px] leading-[1.08] font-medium text-balance md:text-[46px]">{view.name}</h1>
-          {view.years ? <p className="text-[19px] text-body">{view.years}</p> : null}
+      {view.bio ? (
+        <section className="mt-8 max-w-[75ch]">
+          <p className="font-reading text-[18px] leading-[1.7] whitespace-pre-line text-[#e6e1d8]">{view.bio}</p>
+          {view.bioSource ? (
+            <p className="hint mt-2">
+              From{" "}
+              <a href={view.bioSource.url} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-foreground">
+                {view.bioSource.name}
+              </a>
+              {view.bioSource.name === "Wikipedia" ? ", under the CC BY-SA licence." : "."}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="mt-9" aria-labelledby="books-heading">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="books-heading" className="font-display text-[30px] font-semibold tracking-[-0.02em]">Books</h2>
+            <p className="hint mt-1">
+              {view.sort === "rating"
+                ? "Highest rated on Open Library first; books with only a few ratings come last."
+                : "The ones most Open Library readers have shelved first."}{" "}
+              English editions only, without summaries, study guides or boxed sets.
+            </p>
+          </div>
+          <nav aria-label="Sort the books" className="flex gap-1 rounded-full border border-border bg-surface p-1">
+            {SORTS.map(([value, label]) => (
+              <Link
+                key={value}
+                href={value === "readers" ? `/author/${view.key}` : `/author/${view.key}?sort=${value}`}
+                aria-current={view.sort === value ? "true" : undefined}
+                scroll={false}
+                className={`flex min-h-10 items-center rounded-full px-4 text-sm font-bold whitespace-nowrap transition hover:brightness-125 ${
+                  view.sort === value ? "bg-accent text-accent-contrast" : "text-body"
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
         </div>
 
-        {view.bio ? (
-          <div className="flex flex-col gap-2">
-            <div className="max-w-[68ch] font-reading text-[17px] leading-[1.6] whitespace-pre-line text-body">{view.bio}</div>
-            {view.bioSource ? (
-              <p className="hint">
-                From{" "}
-                <a href={view.bioSource.url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-current">
-                  {view.bioSource.name}
-                </a>
-                {view.bioSource.name === "Wikipedia" ? ", under the CC BY-SA licence." : "."}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        <section className="flex flex-col gap-4" aria-labelledby="books-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 id="books-heading" className="title-section">Books</h2>
-              <p className="hint">
-                {view.sort === "rating"
-                  ? "Highest rated on Open Library first; books with only a few ratings come last."
-                  : "The ones most Open Library readers have shelved first."}{" "}
-                English editions only, without summaries, study guides or boxed sets.
-              </p>
-            </div>
-            <nav aria-label="Sort the books" className="grid grid-cols-2 gap-0.5 rounded-[14px] bg-surface-2 p-0.5">
-              {SORTS.map(([value, label]) => (
-                <Link
-                  key={value}
-                  href={value === "readers" ? `/author/${view.key}` : `/author/${view.key}?sort=${value}`}
-                  aria-current={view.sort === value ? "true" : undefined}
-                  scroll={false}
-                  className={`flex h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition ${
-                    view.sort === value ? "bg-accent text-accent-contrast" : "text-foreground hover:bg-surface"
-                  }`}
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-
-          {view.works.length === 0 ? (
-            <p className="rounded-[14px] bg-surface-2 px-[18px] py-4 text-[15px] text-body">Open Library lists no books with English editions for this author.</p>
-          ) : (
-            <ol className="grid gap-x-4 gap-y-6 sm:gap-x-5 [grid-template-columns:repeat(auto-fill,minmax(min(100px,100%),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(116px,1fr))]">
-              {view.works.map((work) => (
-                <li key={work.id} className="flex min-w-0 flex-col gap-1.5">
-                  <BookCard book={work} />
-                  {work.readers ? <span className="text-[13px] text-muted tabular-nums">{plural(work.readers, "reader")}</span> : null}
-                  {work.status ? <ShelfMark status={work.status} /> : null}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </div>
+        {view.works.length === 0 ? (
+          <p className="mt-5 rounded-[14px] bg-surface-2 px-[18px] py-4 text-[15px] text-body">Open Library lists no books with English editions for this author.</p>
+        ) : (
+          <ol className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(42%,150px),1fr))] gap-x-[22px] gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
+            {view.works.map((work, i) => (
+              <li key={work.id} className="flex min-w-0 flex-col gap-1.5">
+                <BookCard book={work} rating={bestRating(work, null)} index={i} />
+                <span className="text-xs text-muted tabular-nums">
+                  {[work.published?.slice(0, 4), work.readers ? plural(work.readers, "reader") : undefined].filter(Boolean).join(" · ")}
+                </span>
+                {work.status ? <ShelfMark status={work.status} /> : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }

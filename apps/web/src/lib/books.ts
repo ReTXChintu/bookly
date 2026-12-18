@@ -75,12 +75,16 @@ export function saveBook(book: Book, enriched: boolean): void {
        VALUES (@id, @title, @subtitle, @authors, @description, @coverUrl, @published, @pageCount,
                @categories, @isbn13, @googleId, @openLibraryKey, @ratings, @enriched, @fetchedAt)
        ON CONFLICT(id) DO UPDATE SET
-         title = excluded.title, subtitle = excluded.subtitle, authors = excluded.authors,
+         -- A quick record (from a search or the feed) does not rename a book already looked up in full:
+         -- a search can return another edition's title ("Alchemik") for the same work.
+         title = CASE WHEN excluded.enriched = 1 OR books.enriched = 0 THEN excluded.title ELSE books.title END,
+         subtitle = CASE WHEN excluded.enriched = 1 OR books.enriched = 0 THEN excluded.subtitle ELSE books.subtitle END,
+         authors = CASE WHEN excluded.enriched = 1 OR books.enriched = 0 THEN excluded.authors ELSE books.authors END,
          description = COALESCE(excluded.description, books.description),
          cover_url = COALESCE(excluded.cover_url, books.cover_url),
          published = COALESCE(excluded.published, books.published),
          page_count = COALESCE(excluded.page_count, books.page_count),
-         categories = excluded.categories,
+         categories = CASE WHEN excluded.enriched = 1 OR books.enriched = 0 THEN excluded.categories ELSE books.categories END,
          isbn13 = COALESCE(excluded.isbn13, books.isbn13),
          google_id = COALESCE(excluded.google_id, books.google_id),
          openlibrary_key = COALESCE(excluded.openlibrary_key, books.openlibrary_key),

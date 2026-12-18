@@ -4,6 +4,7 @@ import { getShelfEntry } from "./books";
 import { claudeConfigured, getDigest } from "./digest";
 import { mangaSummary } from "./manga";
 import { cachedOpinions, withoutKeys } from "./opinions";
+import { bestRating } from "./ratings";
 import { cachedSeriesView } from "./series";
 import type { Book } from "./types";
 
@@ -14,13 +15,15 @@ export async function unauthorized(): Promise<Response | undefined> {
 
 /** Everything the mobile app shows on a book's screen. */
 export function bookDetail(book: Book) {
+  const opinions = cachedOpinions(book.id);
   return {
-    book,
+    // bestRating: the highest average among the sources Bookly has, with its source.
+    book: { ...book, bestRating: bestRating(book, opinions ?? null) },
     shelf: getShelfEntry(book.id) ?? null,
     digest: getDigest(book.id) ?? null,
     digestAvailable: claudeConfigured(),
     // Ratings, reader reviews and critics' reception; null until they have been fetched once (see loadOpinions).
-    opinions: withoutKeys(cachedOpinions(book.id)) ?? null,
+    opinions: withoutKeys(opinions) ?? null,
     audio: {
       status: audioStatus(book.id),
       tracks: listTracks(book.id).map(({ index, title, seconds, hasText, version }) => ({ index, title, seconds, hasText, version })),

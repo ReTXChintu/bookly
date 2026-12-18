@@ -42,7 +42,7 @@ export async function SeriesLine({ book }: { book: Book }) {
       : `Book ${view.position} in ${view.name}`
     : `Part of ${view.name}`;
   return (
-    <a href="#series" className="self-start text-[15px] font-semibold text-accent underline-offset-4 hover:underline">
+    <a href="#series" className="self-start text-[15px] font-bold text-violet underline-offset-4 hover:underline">
       {text}
     </a>
   );
@@ -56,17 +56,17 @@ function SeriesCard({ member, nextLabel, numbered }: { member: Member; nextLabel
     <Cover
       book={member}
       size="sm"
-      className={`transition ${member.id && !member.current ? "group-hover:opacity-90" : ""} ${member.next ? "outline-2 outline-offset-[3px] outline-accent" : ""}`}
+      className={member.next ? "outline-2 outline-offset-[3px] outline-accent" : member.current ? "outline-2 outline-offset-[3px] outline-violet" : ""}
     />
   );
   return (
     <li className="flex min-w-0 flex-col gap-1" aria-current={member.current ? "page" : undefined}>
       {member.id && !member.current ? (
-        <Link href={`/book/${member.id}`} className="group mb-1 block" aria-label={member.title}>
+        <Link href={`/book/${member.id}`} className="tilt group mb-2 block" aria-label={member.title}>
           {cover}
         </Link>
       ) : (
-        <span className={`mb-1 block ${member.current ? "" : "opacity-80"}`}>{cover}</span>
+        <span className={`mb-2 block ${member.current ? "" : "opacity-80"}`}>{cover}</span>
       )}
       {numbered && member.position ? <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Book {member.position}</span> : null}
       {member.id && !member.current ? (
@@ -94,7 +94,7 @@ function SeriesCard({ member, nextLabel, numbered }: { member: Member; nextLabel
   );
 }
 
-const GRID = "grid gap-x-4 gap-y-6 sm:gap-x-5 [grid-template-columns:repeat(auto-fill,minmax(min(100px,100%),1fr))] sm:[grid-template-columns:repeat(auto-fill,minmax(116px,1fr))]";
+const GRID = "snap-row -mx-1 flex gap-[22px] overflow-x-auto px-1 pt-2 pb-2.5 [&>li]:w-[124px] [&>li]:shrink-0";
 
 /** The "Series" section of a book's page: every book in the series in reading order, with the owner's shelves. */
 export async function SeriesPanel({ book }: { book: Book }) {
@@ -109,7 +109,7 @@ export async function SeriesPanel({ book }: { book: Book }) {
   return (
     <section id="series" className="flex scroll-mt-4 flex-col gap-3" aria-labelledby="series-heading">
       <div className="flex flex-col gap-1">
-        <h2 id="series-heading" className="title-section">Series</h2>
+        <h2 id="series-heading" className="font-display text-[28px] font-semibold tracking-[-0.02em]">Series</h2>
         <p className="hint">
           <span className="font-semibold text-foreground">{view.name}</span>
           {numbered ? `: ${view.total} ${view.total === 1 ? "book" : "books"} in reading order` : ": in order of publication, as the series is not numbered"}
