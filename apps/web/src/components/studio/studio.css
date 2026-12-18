@@ -487,3 +487,5 @@
 .sx-kacts{grid-column:auto;align-self:end;justify-content:flex-start;flex-wrap:nowrap}
 .sx-kacts:has(.sx-confirm){grid-column:1/-1;flex-wrap:wrap}
 @media (max-width:900px){.sx-keyrow{grid-template-columns:1fr}.sx-kacts{flex-wrap:wrap}}
+/* On a phone the three rows of the top bar would take a fifth of the screen: they scroll away instead. */
+@media (max-width:760px){.sx-top{position:relative}}

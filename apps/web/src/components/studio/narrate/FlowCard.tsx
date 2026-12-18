@@ -284,7 +284,11 @@ export function FlowCard({
       );
     }
     if (candidates.length && !likely.length && !opts.existing && !opts.free)
-      notes.push({ text: "No good match on Internet Archive: the copies found look like other works. Upload your EPUB, or look through them below.", tone: "sx-warm" });
+      notes.push(
+        tried.size
+          ? { text: "The copy you tried didn’t work. Upload your own EPUB, or look through the other copies below.", tone: "sx-warm" }
+          : { text: "No good match on Internet Archive: the copies found look like other works. Upload your EPUB, or look through them below.", tone: "sx-warm" },
+      );
   }
 
   const pickChoice = (key: string) => {
