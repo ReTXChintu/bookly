@@ -480,6 +480,10 @@ kbd {
 @keyframes toast-out {
   to { opacity: 0; transform: translateY(16px); }
 }
+/* A manga page coming in, turning a little as it lands. */
+@keyframes page-in {
+  from { opacity: 0; transform: perspective(1200px) rotateY(10deg) scale(0.98); }
+}
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

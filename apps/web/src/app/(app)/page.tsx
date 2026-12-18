@@ -16,6 +16,7 @@ import { getVolume, type Direction } from "@/lib/manga";
 import { lastSyncs, playConnected } from "@/lib/play";
 import { bestRating } from "@/lib/ratings";
 import { teaser } from "@/lib/reader";
+import { hiddenCount } from "@/lib/suggestions";
 import type { ShelfBook } from "@/lib/types";
 
 type Extra = { tracks: Track[]; chapter?: string; voice?: string; manga?: { direction: Direction; page: number; pages: number } };
@@ -275,7 +276,7 @@ export default async function HomePage() {
   const extras = new Map(books.map((book) => [book.id, extraFor(book)]));
   const connected = playConnected();
   const lastSync = connected ? lastSyncs(1)[0] : undefined;
-  const feed = <ForYouFeed genres={[...FEED_GENRES]} liked={likedGenres()} />;
+  const feed = <ForYouFeed genres={[...FEED_GENRES]} liked={likedGenres()} hidden={hiddenCount()} />;
 
   const reading = books.filter((book) => book.shelf.status === "reading");
   // The hero: the reading book listened to or moved most recently (the shelf comes newest first).

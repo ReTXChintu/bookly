@@ -22,7 +22,7 @@ type Props = {
 // The reading page's colours, the player's light and dark pages.
 const THEMES = {
   light: { bg: "#f7f4ee", panel: "#efebe3", panel2: "#e4ded1", line: "#d6cfc0", ink: "#1f1b16", strong: "#120d08", muted: "#665e52", accent: "#9a4a1c", onAccent: "#fff8f1" },
-  dark: { bg: "#14120f", panel: "#1d1a16", panel2: "#29251f", line: "#38332b", ink: "#ddd6ca", strong: "#fff8ee", muted: "#a39a8b", accent: "#e0935f", onAccent: "#1a120b" },
+  dark: { bg: "#05060b", panel: "#121422", panel2: "#1a1d30", line: "rgba(255,255,255,0.08)", ink: "#e9e4da", strong: "#f4efe6", muted: "#b7b4c9", accent: "#f5b544", onAccent: "#1b1203" },
 } as const;
 type ThemeId = keyof typeof THEMES;
 
@@ -39,7 +39,7 @@ function loadTheme(): ThemeId {
   } catch {
     // Private browsing or a damaged value: follow the system.
   }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "dark"; // the night of the app; Light is one tap away
 }
 
 /**
@@ -436,6 +436,7 @@ export default function MangaReader({ bookId, title, author, sizes, direction: i
   const picture = (page: number, side: "left" | "right" | "alone") => (
     <div
       key={page}
+      style={{ animation: "page-in .45s cubic-bezier(.2,.8,.2,1) backwards" }}
       className={`flex h-full min-w-0 items-center ${side === "alone" ? "w-full justify-center" : `w-1/2 ${side === "left" ? "justify-end" : "justify-start"}`}`}
     >
       {failed.has(page) ? (
@@ -469,7 +470,7 @@ export default function MangaReader({ bookId, title, author, sizes, direction: i
       <header className="flex items-center gap-3 border-b border-[var(--r-line)] bg-[var(--r-panel)] px-4 py-2 lg:px-8">
         <Link href={`/book/${bookId}`} className="flex min-h-11 min-w-0 items-center gap-2" aria-label={`Back to ${title}`}>
           <Icon path={ICONS.chevron} />
-          <span className="font-reading truncate text-[19px] font-medium text-[var(--r-strong)]">{title}</span>
+          <span className="truncate font-display text-[22px] font-semibold text-[var(--r-strong)]">{title}</span>
         </Link>
         {author ? <span className="hidden shrink-0 text-sm text-[var(--r-muted)] xl:block">{author}</span> : null}
         <span className="flex-1" />

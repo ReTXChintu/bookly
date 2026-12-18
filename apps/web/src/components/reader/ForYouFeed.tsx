@@ -149,7 +149,7 @@ function StripPick({ item, i }: { item: FeedItem; i: number }) {
  * "Load more" button), never runs out, and learns from the thumbs: up brings more like the book,
  * and three of them right away; down hides it, with Undo.
  */
-export function ForYouFeed({ genres, liked: initialLiked }: { genres: string[]; liked: string[] }) {
+export function ForYouFeed({ genres, liked: initialLiked, hidden: initialHidden }: { genres: string[]; liked: string[]; hidden: number }) {
   const toast = useToast();
   const [choice, setChoice] = useState(FOR_YOU);
   const [rows, setRows] = useState<Row[]>([]);
@@ -159,6 +159,7 @@ export function ForYouFeed({ genres, liked: initialLiked }: { genres: string[]; 
   const [leaving, setLeaving] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [liked, setLiked] = useState(initialLiked);
+  const [hiddenTotal, setHiddenTotal] = useState(initialHidden);
   const cursor = useRef<string | null>(null);
   const token = useRef(0);
   const round = useRef(1);
@@ -255,8 +256,12 @@ export function ForYouFeed({ genres, liked: initialLiked }: { genres: string[]; 
 
   const refreshTaste = () =>
     fetch("/api/v1/feed/genres")
-      .then((response) => (response.ok ? (response.json() as Promise<{ liked: string[] }>) : undefined))
-      .then((data) => data && setLiked(data.liked))
+      .then((response) => (response.ok ? (response.json() as Promise<{ liked: string[]; hidden: number }>) : undefined))
+      .then((data) => {
+        if (!data) return;
+        setLiked(data.liked);
+        setHiddenTotal(data.hidden);
+      })
       .catch(() => undefined);
 
   /** Where the "Because you liked" strip goes: after the last card of the liked card's row. */
@@ -473,6 +478,26 @@ export function ForYouFeed({ genres, liked: initialLiked }: { genres: string[]; 
               ? `${cards} ${cards === 1 ? "pick" : "picks"} so far${rounds > 1 ? ` · round ${rounds}` : ""} · it keeps going`
               : ""}
         </p>
+        {hiddenTotal > 0 ? (
+          <p className="text-[13px] text-muted">
+            {hiddenTotal === 1 ? "1 book is" : `${hiddenTotal} books are`} hidden by thumbs down.{" "}
+            <button
+              type="button"
+              className="font-bold text-accent underline-offset-4 hover:underline"
+              onClick={() =>
+                fetch("/api/v1/suggestions/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clearHidden: true }) })
+                  .then(() => {
+                    setHidden([]);
+                    toast("Hidden books can come back into the feed");
+                    return refreshTaste();
+                  })
+                  .catch(() => toast("That did not work. Try again."))
+              }
+            >
+              Show them again
+            </button>
+          </p>
+        ) : null}
       </div>
     </section>
   );
