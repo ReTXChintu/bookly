@@ -19,6 +19,7 @@ import {
 import { loadBook, searchBooks } from "./books";
 import { DATA_DIR, db, getSetting } from "./db";
 import { chapterCount, readEpubText } from "./epub-text";
+import { isPdf, pdfToEpub } from "./pdf-to-epub";
 import { downloadFreeEdition, findFreeEdition, knownAccess, linkedEdition, type FreeEdition } from "./free-editions";
 import { booksWithManga, getVolume } from "./manga";
 import {
@@ -512,12 +513,13 @@ export async function attachText(bookId: string, choice: Exclude<SourceChoice, {
 }
 
 /**
- * An EPUB uploaded from the owner's computer: checked, kept, and (unless `narrate` is false)
- * queued in the voice and place given.
+ * An EPUB or PDF uploaded from the owner's computer: a PDF is first turned into a text EPUB
+ * (pdf-to-epub.ts; locked or scanned PDFs are refused with a PdfRefused error). Checked, kept,
+ * and (unless `narrate` is false) queued in the voice and place given.
  */
 export async function acceptUpload(
   bookId: string,
-  epub: Buffer,
+  file: Buffer,
   fileName: string,
   opts: { narrate: boolean; voice: TtsModel; place?: Place },
 ): Promise<StartFacts> {
@@ -526,7 +528,17 @@ export async function acceptUpload(
   const before = jobRow(bookId);
   if (opts.narrate && before?.state === "running") throw new Error("It is narrating right now. Remove it from the queue first, then start it again.");
   const waiting = before?.state === "queued" || before?.state === "paused";
-  const source = await measure(epub, { kind: "upload", label: `Your EPUB · ${fileName}`, short: "your EPUB", downloadedBytes: epub.length });
+  let epub = file;
+  let source: TextSource;
+  if (isPdf(file)) {
+    const converted = await pdfToEpub(file, { title: book.title, author: book.authors.join(", "), id: bookId });
+    epub = converted.epub;
+    source = await measure(epub, { kind: "upload", label: `Your PDF · ${fileName}`, short: "your PDF", downloadedBytes: file.length });
+    // One big file cut at its headings: the headings are the chapters.
+    if (converted.chapters >= 2) source.chapters = converted.chapters;
+  } else {
+    source = await measure(epub, { kind: "upload", label: `Your EPUB · ${fileName}`, short: "your EPUB", downloadedBytes: epub.length });
+  }
   if (opts.narrate) {
     createJob(bookId, epub, opts.voice);
     if (opts.place || !waiting) placeJob(bookId, opts.place ?? "end");
@@ -664,7 +676,7 @@ function libraryItem(row: Row, job: JobRow | undefined, waiting: string[], epubs
   return {
     book: toStudio(row),
     audio,
-    text: hasText ? { label: source?.kind === "archive" ? "Internet Archive copy" : source?.kind === "free" ? "Free edition" : source?.kind === "upload" ? "Your EPUB" : "EPUB on the server", kind: source?.kind ?? "unknown" } : null,
+    text: hasText ? { label: source?.kind === "archive" ? "Internet Archive copy" : source?.kind === "free" ? "Free edition" : source?.kind === "upload" ? (source.label.startsWith("Your PDF") ? "Your PDF" : "Your EPUB") : "EPUB on the server", kind: source?.kind ?? "unknown" } : null,
     hasEpub: hasText,
     freeKnown: Boolean(linkedEdition(id)),
     manga: volume ? { direction: volume.direction, pages: volume.pages.length, page: volume.page, opened: Boolean(volume.pageAt) } : undefined,
