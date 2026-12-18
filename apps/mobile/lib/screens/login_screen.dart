@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../config.dart';
 import '../api.dart';
+import '../config.dart';
 import '../main.dart';
 import '../widgets.dart';
 
@@ -18,6 +18,12 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showPassword = false;
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordFocus.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -61,183 +67,164 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Bk.of(context);
-    final input = sans(16, color: c.text, height: 1.5);
-    return PageBars(
-      child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 40, 16, 24),
-              child: ConstrainedBox(
-                // Fills the screen, so a failed sign-in is reported at the foot of it as the design shows.
-                constraints: BoxConstraints(minHeight: box.maxHeight - 64),
-                child: IntrinsicHeight(
+    final media = MediaQuery.of(context);
+    return Scaffold(
+      backgroundColor: Dn.ink0,
+      body: Stack(
+        children: [
+          Positioned(top: -120, left: -80, width: 420, height: 440, child: const Glow(color: Color(0xFFE5C897), opacity: 0.4, breathe: true)),
+          Positioned(top: 140, right: -140, width: 320, height: 320, child: const Glow(color: Dn.violet, opacity: 0.22, breathe: true)),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 40, 16, 24),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight - 64),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _Bookshelf(),
-                      const SizedBox(height: 28),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Bookly',
-                          style: serif(40, weight: FontWeight.w500, color: c.text, height: 1.1),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Find a book, see what readers think of it, and have it read to you.', style: sans(16, color: c.muted, height: 1.5)),
-                      const SizedBox(height: 40),
-                      OutlinedButton(
-                        onPressed: _busy ? null : _google,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(54),
-                          foregroundColor: c.text,
-                          side: BorderSide(color: c.border),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          textStyle: sans(17, weight: FontWeight.w600),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const _GoogleMark(),
-                          const SizedBox(width: 12),
-                          Text(_busy ? 'Signing in…' : 'Continue with Google'),
-                        ]),
-                      ),
-                      const SizedBox(height: 18),
-                      Row(children: [
-                        Expanded(child: Divider(color: c.border)),
-                        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or your password', style: sans(13, color: c.muted))),
-                        Expanded(child: Divider(color: c.border)),
-                      ]),
-                      const SizedBox(height: 18),
-                      _Label('Password'),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _password,
-                        focusNode: _passwordFocus,
-                        obscureText: !_showPassword,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        style: input,
-                        onSubmitted: (_) => _signIn(),
-                        decoration: InputDecoration(
-                          // The eye: 44 px, shows or hides what was typed.
-                          suffixIconConstraints: const BoxConstraints(minWidth: 52, minHeight: 44),
-                          suffixIcon: Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: IconButton(
-                              tooltip: _showPassword ? 'Hide password' : 'Show password',
-                              isSelected: _showPassword,
-                              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                              padding: EdgeInsets.zero,
-                              style: IconButton.styleFrom(
-                                backgroundColor: c.dark ? null : c.surface2,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      Rise(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: Dn.mark,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: const [BoxShadow(color: Color(0xCCB9602C), blurRadius: 30, spreadRadius: -8, offset: Offset(0, 12))],
                               ),
-                              icon: BkIcon(_showPassword ? BkIcons.eyeOff : BkIcons.eye, size: 22, color: c.muted),
-                              onPressed: () => setState(() => _showPassword = !_showPassword),
+                              alignment: Alignment.center,
+                              child: const BkIcon(BkIcons.logo, size: 34, color: Color(0xFFFFF6EA)),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      BkButton(label: _busy ? 'Signing in…' : 'Sign in', height: 54, onPressed: _busy ? null : _signIn),
+                      const SizedBox(height: 28),
+                      Rise(
+                        index: 1,
+                        child: Semantics(
+                          header: true,
+                          child: Text('Bookly', style: display(44, color: Dn.text, height: 1.05)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Rise(
+                        index: 2,
+                        child: Text('Find a book, see what readers think of it, and have it read to you.', style: sans(16, color: Dn.text2, height: 1.5)),
+                      ),
+                      SizedBox(height: media.size.height > 700 ? 48 : 32),
+                      Rise(
+                        index: 3,
+                        child: PillButton(
+                          label: _busy ? 'Signing in…' : 'Continue with Google',
+                          leading: const _GoogleMark(),
+                          kind: PillKind.gold,
+                          height: 54,
+                          onTap: _busy ? null : _google,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Rise(
+                        index: 4,
+                        child: Row(
+                          children: [
+                            const Expanded(child: Divider(color: Dn.line)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text('or your password', style: sans(13, color: Dn.text3)),
+                            ),
+                            const Expanded(child: Divider(color: Dn.line)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Rise(
+                        index: 5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Password',
+                              style: sans(14, weight: FontWeight.w700, color: Dn.text),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _password,
+                              focusNode: _passwordFocus,
+                              obscureText: !_showPassword,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              style: sans(16, color: Dn.text, height: 1.5),
+                              onSubmitted: (_) => _signIn(),
+                              decoration: InputDecoration(
+                                suffixIconConstraints: const BoxConstraints(minWidth: 56, minHeight: 48),
+                                suffixIcon: Padding(
+                                  padding: const EdgeInsets.only(right: 4),
+                                  child: RoundButton(
+                                    _showPassword ? BkIcons.eyeOff : BkIcons.eye,
+                                    label: _showPassword ? 'Hide password' : 'Show password',
+                                    color: Dn.text2,
+                                    onTap: () => setState(() => _showPassword = !_showPassword),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            PillButton(label: _busy ? 'Signing in…' : 'Sign in', kind: PillKind.ghost, height: 54, onTap: _busy ? null : _signIn),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 18),
                       Text(
                         'One reader, one password. There is no sign-up.\nBookly ${appVersion == 'dev' ? 'development build' : 'v$appVersion'}',
                         textAlign: TextAlign.center,
-                        style: sans(13, color: c.muted, height: 1.5),
+                        style: sans(12, color: Dn.text3, height: 1.5),
                       ),
-                      const Spacer(),
-                      if (_error != null) ...[
-                        const SizedBox(height: 24),
-                        Semantics(
-                          liveRegion: true,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: c.errorBg,
-                              border: Border.all(color: c.errorBorder),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(_error!, style: sans(14, color: c.danger, height: 1.45)),
-                          ),
-                        ),
-                      ],
+                      AnimatedSize(
+                        duration: motion(context, 300),
+                        child: _error == null
+                            ? const SizedBox(width: double.infinity)
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 20),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0x1FFF7A6B),
+                                      border: Border.all(color: const Color(0x59FF7A6B)),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Text(_error!, style: sans(14, color: Dn.danger, height: 1.45)),
+                                  ),
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: sans(14, weight: FontWeight.w600, color: Bk.of(context).text),
-  );
-}
-
-/// A row of book spines standing on a shelf, the last one leaning.
-class _Bookshelf extends StatelessWidget {
-  const _Bookshelf();
-
-  static const _spines = [
-    (26.0, 112.0, Color(0xFF3D5246)),
-    (18.0, 96.0, Color(0xFFB5622E)),
-    (30.0, 124.0, Color(0xFF2F3E57)),
-    (20.0, 104.0, Color(0xFFCFC4A6)),
-    (24.0, 116.0, Color(0xFF6B2F3A)),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Bk.of(context);
-    Widget spine(double width, double height, Color color) => Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
-      ),
-    );
-    return ExcludeSemantics(
-      child: Container(
-        height: 132,
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: c.border, width: 2)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final (width, height, color) in _spines) Padding(padding: const EdgeInsets.only(right: 5), child: spine(width, height, color)),
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Transform.rotate(angle: 9 * 3.1415926535 / 180, alignment: Alignment.bottomLeft, child: spine(22, 100, c.accent)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Google's "G" in its four colours, drawn: a ring in four arcs and the bar across it.
+/// Google's "G" in its four colours, on a white disc so it reads on gold.
 class _GoogleMark extends StatelessWidget {
   const _GoogleMark();
 
   @override
-  Widget build(BuildContext context) => const SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GooglePainter()));
+  Widget build(BuildContext context) => Container(
+    width: 26,
+    height: 26,
+    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+    alignment: Alignment.center,
+    child: const SizedBox(width: 16, height: 16, child: CustomPaint(painter: _GooglePainter())),
+  );
 }
 
 class _GooglePainter extends CustomPainter {

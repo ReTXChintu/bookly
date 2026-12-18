@@ -65,17 +65,31 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Figtree for the interface, Literata for anything that is read (both SIL Open Font License).
+  # Desert Night type (all SIL Open Font License, licences in assets/fonts/*-OFL.txt):
+  # Fraunces for display, Manrope for the interface, Literata for anything that is read.
+  # Fraunces and Manrope are variable fonts; each weight is declared so Flutter never fakes a bold,
+  # and the text styles in theme.dart set the matching 'wght' (and Fraunces' 'opsz') axis.
   fonts:
-    - family: Figtree
+    - family: Fraunces
       fonts:
-        - asset: assets/fonts/Figtree-Regular.ttf
-        - asset: assets/fonts/Figtree-Medium.ttf
+        - asset: assets/fonts/Fraunces-Variable.ttf
+        - asset: assets/fonts/Fraunces-Variable.ttf
           weight: 500
-        - asset: assets/fonts/Figtree-SemiBold.ttf
+        - asset: assets/fonts/Fraunces-Variable.ttf
           weight: 600
-        - asset: assets/fonts/Figtree-Bold.ttf
+        - asset: assets/fonts/Fraunces-Variable.ttf
           weight: 700
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Variable.ttf
+        - asset: assets/fonts/Manrope-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-Variable.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-Variable.ttf
+          weight: 800
     - family: Literata
       fonts:
         - asset: assets/fonts/Literata-Regular.ttf

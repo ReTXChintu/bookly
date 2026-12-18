@@ -25,7 +25,8 @@ void main() {
 
   Future<void> loadFonts() async {
     for (final (family, files) in [
-      ('Figtree', ['Regular', 'Medium', 'SemiBold', 'Bold']),
+      ('Fraunces', ['Variable']),
+      ('Manrope', ['Variable']),
       ('Literata', ['Regular', 'Medium', 'SemiBold']),
     ]) {
       final loader = FontLoader(family);
@@ -69,120 +70,128 @@ void main() {
       .map((image) => image.semanticLabel)
       .toList();
 
-  String pageLabel(WidgetTester tester) => tester.widgetList<Text>(find.byType(Text)).map((t) => t.textSpan?.toPlainText() ?? t.data ?? '').firstWhere((t) => t.startsWith('Page '));
+  /// The page the bottom bar shows, from its "6 / 212".
+  int pageShown(WidgetTester tester) {
+    final label = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.textSpan?.toPlainText() ?? t.data ?? '')
+        .firstWhere((t) => RegExp(r'^\d+ / \d+$').hasMatch(t));
+    return int.parse(label.split(' / ').first);
+  }
 
-  testWidgets('reads a volume right to left, turns by tap and slider, saves the page', (tester) async {
-    SharedPreferences.setMockInitialValues({'reader:page': 'Dark'});
-    await tester.runAsync(loadFonts);
-    final api = (await tester.runAsync(() async => Api(url!, await Api.login(url, password!))))!;
-    // Start on page 5, right to left.
-    await tester.runAsync(() => api.saveMangaPage(bookId!, 5, rightToLeft: true));
-    final detail = (await tester.runAsync(() => api.book(bookId!)))!;
-    expect(detail.manga, isNotNull);
-    expect(detail.manga!.page, 5);
-    expect(detail.manga!.rightToLeft, isTrue);
+  testWidgets(
+    'reads a volume right to left, turns by tap and slider, saves the page',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(loadFonts);
+      final api = (await tester.runAsync(() async => Api(url!, await Api.login(url, password!))))!;
+      // Start on page 5, right to left.
+      await tester.runAsync(() => api.saveMangaPage(bookId!, 5, rightToLeft: true));
+      final detail = (await tester.runAsync(() => api.book(bookId!)))!;
+      expect(detail.manga, isNotNull);
+      expect(detail.manga!.page, 5);
+      expect(detail.manga!.rightToLeft, isTrue);
 
-    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: const ValueKey('screen'),
-        child: MaterialApp(
-          theme: buildTheme(Brightness.dark),
-          home: MangaScreen(api: api, book: detail.book, volume: detail.manga!),
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('screen'),
+          child: MaterialApp(
+            theme: buildTheme(),
+            home: MangaScreen(api: api, book: detail.book, volume: detail.manga!),
+          ),
         ),
-      ),
-    );
-    await settle(tester, 30);
-    expect(pageLabel(tester), 'Page 5 of ${detail.manga!.pages} · ${(500 / detail.manga!.pages).round()}%');
-    await shoot(tester, 'phone-reader-rtl');
+      );
+      await settle(tester, 30);
+      expect(pageShown(tester), 5);
+      await shoot(tester, 'phone-reader-rtl');
 
-    // Right to left: a tap on the left third goes on, on the right third goes back.
-    await tester.tapAt(const Offset(40, 420));
-    await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 6 of'));
-    await tester.tapAt(const Offset(350, 420));
-    await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 5 of'));
+      // Right to left: a tap on the left third goes on, on the right third goes back.
+      await tester.tapAt(const Offset(40, 420));
+      await frames(tester);
+      expect(pageShown(tester), 6);
+      await tester.tapAt(const Offset(350, 420));
+      await frames(tester);
+      expect(pageShown(tester), 5);
 
-    // A swipe to the right goes on in a manga.
-    await tester.fling(find.byType(PageView), const Offset(300, 0), 1500);
-    await frames(tester);
-    await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 6 of'));
-    await settle(tester);
-    await shoot(tester, 'phone-reader-double-page');
+      // A swipe to the right goes on in a manga.
+      await tester.fling(find.byType(PageView), const Offset(300, 0), 1500);
+      await frames(tester);
+      await frames(tester);
+      expect(pageShown(tester), 6);
+      await settle(tester);
+      await shoot(tester, 'phone-reader-double-page');
 
-    // The middle hides the bars, and brings them back.
-    await tester.tapAt(const Offset(195, 420));
-    await frames(tester);
-    expect(find.byType(Slider), findsNothing);
-    expect(shown(tester), ['Page 6 of ${detail.manga!.pages}'], reason: 'hiding the bars keeps the page');
-    await shoot(tester, 'phone-reader-no-bars');
-    await tester.tapAt(const Offset(195, 420));
-    await frames(tester);
-    expect(find.byType(Slider), findsOneWidget);
+      // The middle hides the bars, and brings them back.
+      await tester.tapAt(const Offset(195, 420));
+      await frames(tester);
+      expect(find.byType(Slider), findsNothing);
+      expect(shown(tester), ['Page 6 of ${detail.manga!.pages}'], reason: 'hiding the bars keeps the page');
+      await shoot(tester, 'phone-reader-no-bars');
+      await tester.tapAt(const Offset(195, 420));
+      await frames(tester);
+      expect(find.byType(Slider), findsOneWidget);
 
-    // Pinch to zoom: two fingers moving apart.
-    final centre = tester.getCenter(find.byType(PageView));
-    final one = await tester.startGesture(centre - const Offset(30, 0));
-    final two = await tester.startGesture(centre + const Offset(30, 0));
-    for (var i = 1; i <= 10; i++) {
-      await one.moveTo(centre - Offset(30.0 + i * 8, 0));
-      await two.moveTo(centre + Offset(30.0 + i * 8, 0));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await one.up();
-    await two.up();
-    await frames(tester);
-    final zoomed = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer).first).transformationController!.value.getMaxScaleOnAxis();
-    expect(zoomed, greaterThan(1.5));
-    expect(shown(tester), ['Page 6 of ${detail.manga!.pages}'], reason: 'zooming keeps the page');
-    await settle(tester);
-    await shoot(tester, 'phone-reader-zoomed');
-    // Zoomed in, a sideways drag looks around the page rather than turning it.
-    await tester.dragFrom(centre, const Offset(120, 0));
-    await frames(tester);
-    expect(pageLabel(tester), startsWith('Page 6 of'));
+      // Pinch to zoom: two fingers moving apart.
+      final centre = tester.getCenter(find.byType(PageView));
+      final one = await tester.startGesture(centre - const Offset(30, 0));
+      final two = await tester.startGesture(centre + const Offset(30, 0));
+      for (var i = 1; i <= 10; i++) {
+        await one.moveTo(centre - Offset(30.0 + i * 8, 0));
+        await two.moveTo(centre + Offset(30.0 + i * 8, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await one.up();
+      await two.up();
+      await frames(tester);
+      final zoomed = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer).first).transformationController!.value.getMaxScaleOnAxis();
+      expect(zoomed, greaterThan(1.5));
+      expect(shown(tester), ['Page 6 of ${detail.manga!.pages}'], reason: 'zooming keeps the page');
+      await settle(tester);
+      await shoot(tester, 'phone-reader-zoomed');
+      // Zoomed in, a sideways drag looks around the page rather than turning it.
+      await tester.dragFrom(centre, const Offset(120, 0));
+      await frames(tester);
+      expect(pageShown(tester), 6);
 
-    // The slider jumps (it runs right to left too: its far left is the last page).
-    final slider = tester.getRect(find.byType(Slider));
-    await tester.dragFrom(slider.center, Offset(-slider.width, 0));
-    await frames(tester);
-    expect(pageLabel(tester), startsWith('Page ${detail.manga!.pages} of'));
+      // The slider jumps (it runs right to left too: its far left is the last page).
+      final slider = tester.getRect(find.byType(Slider));
+      await tester.dragFrom(slider.center, Offset(-slider.width, 0));
+      await frames(tester);
+      expect(pageShown(tester), detail.manga!.pages);
 
-    // Left to right from the settings.
-    await settle(tester);
-    await tester.tap(find.byTooltip('Reader settings'));
-    await frames(tester);
-    await shoot(tester, 'phone-reader-settings');
-    await tester.tap(find.text('Left to right'));
-    await frames(tester);
-    await tester.tap(find.byTooltip('Close'));
-    await frames(tester);
-    await tester.tapAt(const Offset(40, 420)); // the left now goes back
-    await frames(tester);
-    expect(pageLabel(tester), startsWith('Page ${detail.manga!.pages - 1} of'));
-    await settle(tester);
-    await shoot(tester, 'phone-reader-ltr');
+      // Left to right from the direction pill in the top bar.
+      await settle(tester);
+      await tester.tap(find.text('Right to left'));
+      await frames(tester);
+      expect(find.text('Left to right'), findsOneWidget);
+      await tester.tapAt(const Offset(40, 420)); // the left now goes back
+      await frames(tester);
+      expect(pageShown(tester), detail.manga!.pages - 1);
+      await settle(tester);
+      await shoot(tester, 'phone-reader-ltr');
 
-    // The page and direction reach the server (saved a second after turning).
-    await tester.pump(const Duration(milliseconds: 1100)); // the save timer
-    // The request runs on the real network; its replies are handled between frames.
-    for (var i = 0; i < 15; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
-      await tester.pump();
-    }
-    final after = (await tester.runAsync(() => api.book(bookId!)))!;
-    expect(after.manga!.page, detail.manga!.pages - 1);
-    expect(after.manga!.rightToLeft, isFalse);
-    expect(after.shelf!.progress, closeTo((detail.manga!.pages - 1) / detail.manga!.pages, 0.01));
+      // The page and direction reach the server (saved a second after turning).
+      await tester.pump(const Duration(milliseconds: 1100)); // the save timer
+      // The request runs on the real network; its replies are handled between frames.
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+        await tester.pump();
+      }
+      final after = (await tester.runAsync(() => api.book(bookId!)))!;
+      expect(after.manga!.page, detail.manga!.pages - 1);
+      expect(after.manga!.rightToLeft, isFalse);
+      expect(after.shelf!.progress, closeTo((detail.manga!.pages - 1) / detail.manga!.pages, 0.01));
 
-    // Put it back to right to left for the next run.
-    await tester.runAsync(() => api.saveMangaPage(bookId!, 5, rightToLeft: true));
-    await tester.pumpWidget(const SizedBox());
-    // Lets the request timeouts started on the way run out.
-    await tester.pump(const Duration(seconds: 30));
-  }, skip: skip != null, timeout: const Timeout(Duration(minutes: 3)));
+      // Put it back to right to left for the next run.
+      await tester.runAsync(() => api.saveMangaPage(bookId!, 5, rightToLeft: true));
+      await tester.pumpWidget(const SizedBox());
+      // Lets the request timeouts started on the way run out.
+      await tester.pump(const Duration(seconds: 30));
+    },
+    skip: skip != null,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

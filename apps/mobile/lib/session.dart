@@ -11,12 +11,16 @@ import 'config.dart';
 class Session extends ChangeNotifier {
   static const _serverKey = 'server';
   static const _tokenKey = 'token';
+  static const _methodKey = 'signin:method';
   static final _server = normaliseServer(apiBaseUrl);
   final _secrets = const FlutterSecureStorage();
 
   Api? api;
   String server = '';
   bool ready = false;
+
+  /// How this phone signed in: "google" or "password" (null for a sign-in kept from before this was noted).
+  String? method;
 
   bool get signedIn => api != null;
 
@@ -30,6 +34,7 @@ class Session extends ChangeNotifier {
     }
     final token = await _secrets.read(key: _tokenKey);
     if (token != null) api = Api(server, token);
+    method = prefs.getString(_methodKey);
     ready = true;
     notifyListeners();
   }
@@ -40,7 +45,9 @@ class Session extends ChangeNotifier {
     final token = await Api.login(url, password);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_serverKey, url);
+    await prefs.setString(_methodKey, 'password');
     await _secrets.write(key: _tokenKey, value: token);
+    method = 'password';
     server = url;
     api = Api(url, token);
     notifyListeners();
@@ -71,6 +78,8 @@ class Session extends ChangeNotifier {
     if (code == null) throw ApiException('Google sign-in did not finish. Try again.');
     final token = await Api.googleCode(_server, code);
     await _secrets.write(key: _tokenKey, value: token);
+    await (await SharedPreferences.getInstance()).setString(_methodKey, 'google');
+    method = 'google';
     api = Api(_server, token);
     notifyListeners();
   }

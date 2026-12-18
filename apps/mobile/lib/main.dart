@@ -4,10 +4,11 @@ import 'package:just_audio_background/just_audio_background.dart';
 
 import 'downloads.dart';
 import 'player.dart';
-import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/shell.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'widgets.dart' show ToastHost;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +18,7 @@ Future<void> main() async {
     androidNotificationChannelName: 'Audiobook playback',
     androidNotificationOngoing: true,
   );
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final session = Session();
   final downloads = Downloads();
   await Future.wait([session.load(), downloads.load()]);
@@ -46,11 +48,20 @@ class BooklyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Bookly',
       debugShowCheckedModeBanner: false,
-      // Dark is the look on the phone; a phone set to light gets the light palette.
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: Bk.of(context).systemBars(), child: child!),
-      home: ListenableBuilder(listenable: session, builder: (context, _) => session.signedIn ? const HomeScreen() : const LoginScreen()),
+      // Desert Night is dark only.
+      theme: buildTheme(),
+      themeMode: ThemeMode.dark,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Dn.systemBars,
+        child: Stack(children: [child!, const ToastHost()]),
+      ),
+      home: ListenableBuilder(
+        listenable: session,
+        builder: (context, _) => AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 420),
+          child: session.signedIn ? const HomeShell(key: ValueKey('shell')) : const LoginScreen(key: ValueKey('login')),
+        ),
+      ),
     );
   }
 }
