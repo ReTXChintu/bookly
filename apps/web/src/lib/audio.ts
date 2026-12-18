@@ -31,7 +31,8 @@ export function isVoice(value: unknown): value is TtsModel {
 
 /** Rough narration speed in characters of text per second, used only to guess the time left. */
 const CHARS_PER_SECOND: Record<TtsModel, number> = { heart: 130, emma: 130, turbo: 10, original: 8 };
-export type JobState = "queued" | "running" | "done" | "failed" | "cancelled";
+/** "paused": stopped by the reader part-way; resuming keeps the chapters already narrated. */
+export type JobState = "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
 
 type RemoteTrack = {
   index: number;
@@ -79,7 +80,7 @@ function safeId(bookId: string): string {
 
 const remoteDir = (bookId: string) => `${REMOTE_ROOT}/jobs/${safeId(bookId)}`;
 const audioDir = (bookId: string) => path.join(DATA_DIR, "audio", safeId(bookId));
-const epubPath = (bookId: string) => path.join(DATA_DIR, "epubs", `${safeId(bookId)}.epub`);
+export const epubPath = (bookId: string) => path.join(DATA_DIR, "epubs", `${safeId(bookId)}.epub`);
 
 async function ssh(command: string): Promise<string> {
   const { stdout } = await exec("ssh", [...SSH_OPTIONS, host(), command], { maxBuffer: 16 * 1024 * 1024, timeout: 120_000 });
@@ -133,7 +134,7 @@ export function hasEpub(bookId: string): boolean {
 /** Narrate the book again from the EPUB already uploaded, for example in another voice. */
 export function renarrate(bookId: string, model: TtsModel): void {
   const job = jobRow(bookId);
-  if (job && (job.state === "queued" || job.state === "running")) return;
+  if (job && (job.state === "queued" || job.state === "running" || job.state === "paused")) return;
   if (!hasEpub(bookId)) return;
   createJob(bookId, fs.readFileSync(epubPath(bookId)), model);
 }
@@ -151,9 +152,49 @@ async function stopRemote(bookId: string): Promise<void> {
   await ssh(`kill $(cat ${dir}/runner.pid 2>/dev/null) 2>/dev/null; pkill -f "job.py run ${dir}/" ; true`);
 }
 
-export async function cancelJob(bookId: string): Promise<void> {
+// --- the reader's control: pause, resume, order -------------------------------------
+
+/** Stop narrating for now; the chapters already done stay, and resuming carries on from there. */
+export async function pauseJob(bookId: string): Promise<void> {
   const job = jobRow(bookId);
   if (!job || (job.state !== "queued" && job.state !== "running")) return;
+  if (job.state === "running") await stopRemote(bookId);
+  setJob(bookId, { state: "paused", error: null });
+}
+
+export function resumeJob(bookId: string): void {
+  const job = jobRow(bookId);
+  if (job?.state !== "paused" && job?.state !== "failed") return;
+  setJob(bookId, { state: "queued", error: null });
+  void pump();
+}
+
+/**
+ * Move a waiting book up or down the queue. The queue is in the order books were added
+ * (created_at), so moving swaps that time with the neighbour's.
+ */
+export function moveJob(bookId: string, direction: -1 | 1): void {
+  const waiting = db()
+    .prepare("SELECT book_id, created_at FROM audio_jobs WHERE state IN ('queued', 'paused') ORDER BY created_at")
+    .all() as { book_id: string; created_at: string }[];
+  const at = waiting.findIndex((job) => job.book_id === bookId);
+  const other = waiting[at + direction];
+  if (at < 0 || !other) return;
+  const swap = db().prepare("UPDATE audio_jobs SET created_at = ? WHERE book_id = ?");
+  db().transaction(() => {
+    swap.run(other.created_at, bookId);
+    swap.run(waiting[at].created_at, other.book_id);
+  })();
+}
+
+/** Narrate a book again from its kept EPUB (or for the first time, if only the EPUB was uploaded). */
+export function queueFromEpub(bookId: string, model: TtsModel): void {
+  renarrate(bookId, model);
+}
+
+export async function cancelJob(bookId: string): Promise<void> {
+  const job = jobRow(bookId);
+  if (!job || (job.state !== "queued" && job.state !== "running" && job.state !== "paused")) return;
   if (job.state === "running") await stopRemote(bookId);
   setJob(bookId, { state: "cancelled", error: null });
 }
@@ -170,8 +211,11 @@ export async function deleteAudio(bookId: string): Promise<void> {
 
 async function start(job: JobRow): Promise<void> {
   const dir = remoteDir(job.book_id);
-  await ssh(`rm -rf ${dir} && mkdir -p ${dir}`);
-  await scp(path.dirname(epubPath(job.book_id)), path.basename(epubPath(job.book_id)), `${host()}:${dir}/book.epub`);
+  // A resumed job (it has a manifest) keeps its folder, so the chapters already narrated are reused.
+  if (!job.manifest) {
+    await ssh(`rm -rf ${dir} && mkdir -p ${dir}`);
+    await scp(path.dirname(epubPath(job.book_id)), path.basename(epubPath(job.book_id)), `${host()}:${dir}/book.epub`);
+  }
   // nohup + background: the job outlives this SSH session and this app.
   await ssh(
     `cd ${REMOTE_ROOT} && (nohup ./run_job.sh jobs/${job.book_id}/book.epub jobs/${job.book_id} --model ${job.model} > jobs/${job.book_id}/log.txt 2>&1 < /dev/null &)`,

@@ -29,6 +29,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
     coverUrl: book.coverUrl,
     rating: ratingsOf(book)[0],
     shelf: getShelfEntry(book.id)?.status,
+    free: book.ebookAccess === "public",
   }));
 
   const heading = (

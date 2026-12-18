@@ -17,6 +17,13 @@ export type Book = {
   googleId?: string;
   openLibraryKey?: string;
   ratings: Partial<Record<RatingSource, Rating>>;
+  /**
+   * From Open Library search, not stored with the book: "public" for a public-domain book that
+   * Internet Archive offers freely, "borrowable" / "printdisabled" for lend-only ones.
+   */
+  ebookAccess?: string;
+  /** Internet Archive items of the book, from the same search. */
+  iaIds?: string[];
 };
 
 export type ShelfStatus = "want" | "reading" | "read" | "library";

@@ -17,6 +17,8 @@ export type SearchResult = {
   coverUrl?: string;
   rating?: SourcedRating;
   shelf?: ShelfStatus;
+  /** Public domain: a free edition can be narrated (Project Gutenberg or Internet Archive). */
+  free?: boolean;
 };
 
 const SHELF_LINES: Record<ShelfStatus, string> = {
@@ -79,7 +81,15 @@ export function SearchResults({ results, heading, children }: { results: SearchR
                 </Link>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <Link href={href} className="font-reading text-[21px] leading-[1.2] text-foreground">{book.title}</Link>
-                  <span className="text-sm text-muted">{book.meta}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                    {book.meta}
+                    {book.free ? (
+                      <span className="pill pill-ok" title="Public domain: a free EPUB is linked, ready to narrate">
+                        <Icon name="headphones" size={13} />
+                        Free edition
+                      </span>
+                    ) : null}
+                  </span>
                   {book.blurb ? <p className="mt-0.5 line-clamp-2 text-sm leading-[1.45] text-body">{book.blurb}</p> : null}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-2">
                     {book.rating ? (

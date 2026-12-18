@@ -1,6 +1,7 @@
 import { db, getSetting } from "./db";
 import { findOnGoogle, getGoogleVolume, GoogleQuotaError, searchGoogle } from "./sources/google-books";
 import { findOnOpenLibrary, getOpenLibraryWork, getWorkDescription, searchOpenLibrary } from "./sources/open-library";
+import { noteAccess } from "./free-editions";
 import type { Book, ShelfBook, ShelfEntry, ShelfStatus } from "./types";
 
 type BookRow = {
@@ -201,6 +202,8 @@ export async function searchBooks(query: string): Promise<SearchOutcome> {
       existing.ratings = { ...book.ratings, ...existing.ratings };
       existing.coverUrl ??= book.coverUrl;
       existing.openLibraryKey ??= book.openLibraryKey;
+      existing.ebookAccess ??= book.ebookAccess;
+      existing.iaIds ??= book.iaIds;
     } else {
       byKey.set(matchKey(book), book);
     }
@@ -208,6 +211,8 @@ export async function searchBooks(query: string): Promise<SearchOutcome> {
   const books = [...byKey.values()];
   // Saved so a result opens instantly, under the title and cover shown here.
   for (const book of books) saveBook(book, false);
+  // Which of them Internet Archive offers freely, so the free edition can be linked without asking again.
+  noteAccess(books);
   return { books, notices };
 }
 

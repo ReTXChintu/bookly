@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { shelfAction } from "@/app/actions";
 import { AudioPanel } from "@/components/AudioPanel";
+import { FreeEditionOffer } from "@/components/FreeEditionOffer";
 import { Cover } from "@/components/BookCard";
 import { DigestPanel } from "@/components/DigestPanel";
 import { Icon } from "@/components/Icon";
@@ -162,6 +163,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
       {/* The audiobook and this reader's own shelf */}
       <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
         <AudioPanel bookId={book.id} status={status} message={typeof audio === "string" ? audio : undefined} />
+        {status.state === "none" || status.state === "cancelled" ? (
+          <Suspense fallback={null}>
+            <FreeEditionOffer book={book} />
+          </Suspense>
+        ) : null}
 
         <section id="my-shelf" className="panel flex scroll-mt-4 flex-col gap-[18px]">
           <h2 className="title-card">My shelf</h2>

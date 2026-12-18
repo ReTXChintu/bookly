@@ -3,7 +3,7 @@ import type { Book } from "../types";
 const BASE = "https://openlibrary.org";
 const FIELDS =
   "key,title,subtitle,author_name,first_publish_year,cover_i,isbn,ratings_average,ratings_count,number_of_pages_median,subject," +
-  "editions,editions.title,editions.cover_i,editions.isbn";
+  "editions,editions.title,editions.cover_i,editions.isbn,ebook_access,ia";
 // Open Library asks automated clients to identify themselves.
 const HEADERS = { "User-Agent": "Bookly/0.1 (personal book app)" };
 
@@ -16,6 +16,8 @@ type SearchDoc = {
   cover_i?: number;
   isbn?: string[];
   ratings_average?: number;
+  ebook_access?: string;
+  ia?: string[];
   ratings_count?: number;
   number_of_pages_median?: number;
   subject?: string[];
@@ -37,6 +39,8 @@ function bookFromDoc(doc: SearchDoc): Book {
     published: doc.first_publish_year ? String(doc.first_publish_year) : undefined,
     pageCount: doc.number_of_pages_median,
     categories: (doc.subject ?? []).slice(0, 6),
+    ebookAccess: doc.ebook_access,
+    iaIds: doc.ia?.slice(0, 12),
     isbn13: (edition?.isbn ?? doc.isbn)?.find((i) => i.length === 13),
     openLibraryKey: workId,
     ratings: doc.ratings_count

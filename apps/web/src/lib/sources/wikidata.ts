@@ -180,3 +180,33 @@ export async function getSeries(bookItem: string): Promise<WikidataSeries | unde
   candidates.sort((a, b) => Number(Boolean(b.bookOrdinal)) - Number(Boolean(a.bookOrdinal)) || a.members.length - b.members.length);
   return candidates[0];
 }
+
+/** Project Gutenberg numbers recorded for a book's Wikidata item or its editions, lowest (usually the original) first. */
+export async function gutenbergIds(bookItem: string): Promise<number[]> {
+  const rows = await sparql(`
+    SELECT DISTINCT ?g WHERE {
+      { wd:${bookItem} wdt:P2034 ?g } UNION { wd:${bookItem} wdt:P747 ?edition . ?edition wdt:P2034 ?g }
+    }`);
+  return rows
+    .map((row) => Number(row.g))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * Gutenberg numbers for the Wikidata items that carry this Open Library work id, with each item's
+ * English title, so the caller can check it is the same book (Wikidata's Open Library ids are
+ * sometimes filed under the wrong book).
+ */
+export async function gutenbergByOpenLibrary(workId: string): Promise<{ title: string; ids: number[] }[]> {
+  const rows = await sparql(`
+    SELECT ?item (SAMPLE(?l) AS ?title) (GROUP_CONCAT(DISTINCT ?g; separator="|") AS ?ids) WHERE {
+      ?item wdt:P648 ${literal(workId)} .
+      { ?item wdt:P2034 ?g } UNION { ?item wdt:P747 ?edition . ?edition wdt:P2034 ?g }
+      OPTIONAL { ?item rdfs:label ?l FILTER(LANG(?l) IN ("en", "mul")) }
+    } GROUP BY ?item`);
+  return rows.map((row) => ({
+    title: row.title ?? "",
+    ids: (row.ids ?? "").split("|").map(Number).filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b),
+  }));
+}

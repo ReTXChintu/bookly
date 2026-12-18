@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkPassword, endSession, hasPassword, requireUser, setPassword, startSession } from "@/lib/auth";
 import { loadBook, removeFromShelf, setMyRating, setNotes, setProgress, setStatus, getShelfEntry } from "@/lib/books";
-import { cancelJob, DEFAULT_VOICE, deleteAudio, isVoice, renarrate } from "@/lib/audio";
+import { cancelJob, DEFAULT_VOICE, deleteAudio, isVoice, moveJob, pauseJob, queueFromEpub, renarrate, resumeJob } from "@/lib/audio";
+import { queueFreeEdition } from "@/lib/narration";
 import { deleteSetting, setSetting } from "@/lib/db";
 import { digestErrorMessage, generateDigest } from "@/lib/digest";
 import { disconnectPlay, syncPlay } from "@/lib/play";
@@ -164,4 +165,30 @@ export async function feedbackAction(form: FormData): Promise<void> {
     if (bookId) await setFeedback(bookId, intent === "hide" || intent === "more" ? intent : undefined);
   }
   revalidatePath("/");
+}
+
+// --- narration control ---------------------------------------------------------------
+
+/** The Narration page's buttons: narrate (from an upload or a free edition), pause, resume, move, cancel. */
+export async function narrationAction(form: FormData): Promise<void> {
+  await requireUser();
+  const bookId = text(form, "bookId");
+  const intent = text(form, "intent");
+  const voice = text(form, "model");
+  const model = isVoice(voice) ? voice : DEFAULT_VOICE;
+  let problem = "";
+  try {
+    if (intent === "narrate-free") await queueFreeEdition(bookId, model);
+    else if (intent === "narrate-upload") queueFromEpub(bookId, model);
+    else if (intent === "pause") await pauseJob(bookId);
+    else if (intent === "resume") resumeJob(bookId);
+    else if (intent === "up") moveJob(bookId, -1);
+    else if (intent === "down") moveJob(bookId, 1);
+    else if (intent === "cancel") await cancelJob(bookId);
+  } catch (error) {
+    problem = error instanceof Error ? error.message : "That did not work.";
+  }
+  revalidatePath("/narration");
+  revalidatePath(`/book/${bookId}`);
+  if (problem) redirect(`/narration?problem=${encodeURIComponent(problem)}`);
 }

@@ -97,8 +97,21 @@ async function setJob(bookId, fields) {
   );
 }
 
+/** The job's state on the server; also tells the Narration page this computer is narrating. */
 async function jobState(bookId) {
-  return serverDb(`return db.prepare("SELECT state FROM audio_jobs WHERE book_id = ?").get(input.id)?.state ?? null;`, { id: bookId });
+  return serverDb(
+    `db.prepare("INSERT INTO settings (key, value) VALUES ('narrator_seen', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(input.at);
+     return db.prepare("SELECT state FROM audio_jobs WHERE book_id = ?").get(input.id)?.state ?? null;`,
+    { id: bookId, at: now() },
+  );
+}
+
+/** Tell the Narration page this computer is running, while it waits for uploads. */
+async function checkIn() {
+  await serverDb(
+    `db.prepare("INSERT INTO settings (key, value) VALUES ('narrator_seen', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(input.at);`,
+    { at: now() },
+  );
 }
 
 /** The narration status on the Mac: its manifest (or null) and whether the runner is alive. */
@@ -120,16 +133,19 @@ async function narrate(job) {
 
   // Already running on the Mac (this script was stopped and started again)? Then just follow it.
   let status = await remoteStatus(dir).catch(() => ({ manifest: null, alive: false }));
-  if (!status.alive || status.manifest?.model !== job.model) {
+  const startRunner = () =>
+    ssh(NARRATOR, `cd ${REMOTE_ROOT} && (nohup ./run_job.sh jobs/${id}/book.epub jobs/${id} --model ${job.model} > jobs/${id}/log.txt 2>&1 < /dev/null &)`);
+  if (status.alive && status.manifest?.model === job.model) {
+    log(`${title}: already narrating on ${NARRATOR}; following it`);
+  } else if (!status.alive && status.manifest?.model === job.model && status.manifest.state !== "done" && job.resumed) {
+    // Paused, or stopped part-way: carry on; the job reuses the chapters it already narrated.
+    log(`${title}: resuming on ${NARRATOR} where it stopped`);
+    await startRunner();
+  } else {
     log(`${title}: copying the EPUB to ${NARRATOR} and starting the ${job.model} voice`);
     await ssh(NARRATOR, `rm -rf ${dir} && mkdir -p ${dir}`);
     await copy(`${SERVER}:${DATA_DIR}/epubs/${id}.epub`, `${NARRATOR}:${dir}/book.epub`);
-    await ssh(
-      NARRATOR,
-      `cd ${REMOTE_ROOT} && (nohup ./run_job.sh jobs/${id}/book.epub jobs/${id} --model ${job.model} > jobs/${id}/log.txt 2>&1 < /dev/null &)`,
-    );
-  } else {
-    log(`${title}: already narrating on ${NARRATOR}; following it`);
+    await startRunner();
   }
   await setJob(id, { state: "running", error: null });
   await ssh(SERVER, `mkdir -p ${audioDir}`);
@@ -139,9 +155,10 @@ async function narrate(job) {
   );
   let lastReported = -1;
   for (;;) {
-    if ((await jobState(id)) === "cancelled") {
+    const state = await jobState(id);
+    if (state === "cancelled" || state === "paused" || state === null) {
       await ssh(NARRATOR, `kill $(cat ${dir}/runner.pid 2>/dev/null) 2>/dev/null; pkill -f "job.py run ${dir}/"; true`);
-      log(`${title}: cancelled on the website; stopped on ${NARRATOR}`);
+      log(`${title}: ${state === "paused" ? "paused" : "cancelled"} on the website; stopped on ${NARRATOR}`);
       return;
     }
     status = await remoteStatus(dir);
@@ -187,8 +204,9 @@ async function narrate(job) {
 
 async function waiting() {
   return serverDb(
-    `return db.prepare("SELECT j.book_id, j.model, j.state, b.title FROM audio_jobs j LEFT JOIN books b ON b.id = j.book_id " +
-                       "WHERE j.state IN ('queued', 'running') ORDER BY j.created_at").all();`,
+    `return db.prepare("SELECT j.book_id, j.model, j.state, j.manifest IS NOT NULL AS resumed, b.title FROM audio_jobs j " +
+                       "LEFT JOIN books b ON b.id = j.book_id WHERE j.state IN ('queued', 'running') " +
+                       "ORDER BY CASE j.state WHEN 'running' THEN 0 ELSE 1 END, j.created_at").all();`,
   );
 }
 
@@ -200,6 +218,7 @@ async function main() {
     process.exit(1);
   }
   for (;;) {
+    await checkIn();
     const jobs = await waiting();
     if (jobs.length === 0) {
       if (!WATCH) {
@@ -209,15 +228,22 @@ async function main() {
       await sleep(60_000);
       continue;
     }
-    for (const job of jobs) {
+    // One at a time, in the order of the queue on the Narration page; look again after each, since
+    // the reader may have reordered, paused or added books meanwhile.
+    for (const job of jobs.slice(0, 1)) {
       try {
         await narrate(job);
       } catch (error) {
         log(`${job.title ?? job.book_id}: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
-        if (!WATCH) process.exitCode = 1;
+        // Usually a dropped connection. Stop here, or with --watch try again in a minute.
+        if (!WATCH) {
+          process.exitCode = 1;
+          return;
+        }
+        await sleep(60_000);
       }
     }
-    if (!WATCH) return;
+    if (!WATCH && (await waiting()).length === 0) return;
   }
 }
 

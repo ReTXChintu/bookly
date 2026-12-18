@@ -7,10 +7,11 @@ import { Icon } from "@/components/Icon";
 const LINKS = [
   { href: "/", label: "Shelves", on: (path: string) => path === "/" },
   { href: "/search", label: "Search", on: (path: string) => path.startsWith("/search") },
+  { href: "/narration", label: "Narration", on: (path: string) => path.startsWith("/narration") },
   { href: "/admin", label: "Admin", on: (path: string) => path.startsWith("/admin") },
 ];
 
-/** The three sections of the app; the one being looked at is marked. */
+/** The main sections of the app; the one being looked at is marked. */
 export function MainNav() {
   const path = usePathname();
   return (

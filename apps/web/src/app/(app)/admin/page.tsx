@@ -36,6 +36,7 @@ const SYNC_MESSAGES: Record<string, string> = {
 const JOB_STATES: Record<JobSummary["state"], { label: string; pill: string }> = {
   running: { label: "Narrating", pill: "pill-accent" },
   queued: { label: "Waiting", pill: "" },
+  paused: { label: "Paused", pill: "" },
   failed: { label: "Failed", pill: "pill-fail" },
   done: { label: "Done", pill: "pill-ok" },
   cancelled: { label: "Cancelled", pill: "" },
