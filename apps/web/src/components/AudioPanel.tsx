@@ -24,7 +24,7 @@ export function AudioPanel({ bookId, status }: { bookId: string; status: AudioSt
     return (
       <section id="audiobook" aria-labelledby="audio-heading" className="scroll-mt-4 rounded-[20px] border border-border bg-surface p-[22px]">
         <h2 id="audio-heading" className="font-display text-[22px] font-semibold">Audiobook</h2>
-        <p className="mt-1.5 text-sm text-body">Not narrated yet. Upload an EPUB, or pick a free edition, and choose a voice in Admin.</p>
+        <p className="mt-1.5 text-sm text-body">Not narrated yet. Upload an EPUB or PDF, or pick a free edition, and choose a voice in Admin.</p>
         <Link href={manage} className="mt-3.5 inline-flex min-h-11 items-center rounded-[14px] bg-violet-soft px-[18px] text-sm font-bold text-violet transition hover:brightness-125 active:scale-[0.97]">
           Narrate it in Admin
         </Link>

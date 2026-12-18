@@ -20,7 +20,7 @@ export default async function ListenPage({ params, searchParams }: PageProps<"/l
           <p className="max-w-[46ch] text-[15px] leading-normal text-muted">
             {status.state === "running" || status.state === "queued"
               ? "The first chapter is still being narrated. Check back in a few minutes."
-              : "Upload this book’s EPUB on its page to have it narrated."}
+              : "Upload this book’s EPUB or PDF on its page to have it narrated."}
           </p>
         </div>
         <Link href={`/book/${book.id}`} className="inline-flex min-h-12 items-center rounded-full bg-accent px-6 font-extrabold text-accent-contrast transition hover:brightness-110">Back to the book</Link>

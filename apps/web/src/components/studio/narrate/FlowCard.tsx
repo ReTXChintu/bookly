@@ -18,6 +18,7 @@ import {
 import { getJson, postJson, reducedMotion, uploadWithProgress } from "../api";
 import { Glow, SCover } from "../Cover";
 import { SIcon } from "../Icons";
+import { TextDrop, textKind } from "../TextDrop";
 import { useToast } from "../Toaster";
 import { usePlayer } from "../usePlayer";
 import { VoicePicker } from "./Voices";
@@ -43,8 +44,8 @@ function planningDone(facts: StartFacts): string {
 }
 
 /**
- * Narrating one book, in three steps: get the text (the EPUB already here, a free edition, an
- * Internet Archive copy, or the owner's own file), choose a voice, then start it first in the
+ * Narrating one book, in three steps: get the text (the owner's own EPUB or PDF, dropped in at
+ * the top; the EPUB already here; a free edition; an Internet Archive copy), choose a voice, then start it first in the
  * queue or at the end. Every option comes from a real lookup; starting reports what really happened.
  */
 export function FlowCard({
@@ -118,6 +119,7 @@ export function FlowCard({
   const recommended = opts?.existing ? "existing" : opts?.free ? "free" : likely[0] ? `ia:${likely[0].id}` : null;
   const chosenCandidate = choice?.startsWith("ia:") ? candidates.find((c) => `ia:${c.id}` === choice) : undefined;
   const busy = run !== null && !run.error;
+  const fileKind = file ? (textKind(file) ?? "EPUB") : "EPUB";
   const running = job?.state === "running";
   const waiting = job?.state === "queued" || job?.state === "paused";
 
@@ -141,13 +143,13 @@ export function FlowCard({
   const sourceShort = (): string => {
     if (choice === "existing") return opts?.existing?.short ?? "the EPUB on the server";
     if (choice === "free") return opts?.free?.label ?? "the free edition";
-    if (choice === "upload") return "your EPUB";
+    if (choice === "upload") return `your ${fileKind}`;
     return "an Internet Archive copy";
   };
   const summary = (): string => {
     if (choice === "existing" && opts?.existing) return `The text already in Bookly · ${opts.existing.label}`;
     if (choice === "free" && opts?.free) return `Free edition · ${opts.free.label}${opts.free.clean ? " · clean text" : " · read from page scans"}`;
-    if (choice === "upload" && file) return `Your EPUB · ${file.name} · ${fmtBytes(file.size)}`;
+    if (choice === "upload" && file) return `Your ${fileKind} · ${file.name} · ${fmtBytes(file.size)}`;
     if (chosenCandidate)
       return `Internet Archive · “${chosenCandidate.title}” · ${chosenCandidate.fromScans ? "from page scans" : `${fmtBytes(chosenCandidate.bytes)} EPUB`} · ${LEVEL[chosenCandidate.level]} match`;
     return "";
@@ -191,7 +193,8 @@ export function FlowCard({
   const planned = (): string[] => {
     if (choice === "existing") return ["Opening the text already in Bookly…", "Planning chapters…"];
     if (choice === "free") return [`Fetching ${opts?.free?.label ?? "the free edition"}…`, "Planning chapters…"];
-    if (choice === "upload") return [`Uploading your EPUB · ${file?.name ?? ""}…`, "Checking the text…", "Planning chapters…"];
+    if (choice === "upload")
+      return [`Uploading your ${fileKind} · ${file?.name ?? ""}…`, fileKind === "PDF" ? "Reading the words in the PDF…" : "Checking the text…", "Planning chapters…"];
     if (chosenCandidate?.fromScans)
       return [`Fetching the copy from Internet Archive · ${fmtBytes(chosenCandidate.bytes)}…`, "Keeping only the text…", "Planning chapters…"];
     return [`Fetching the EPUB from Internet Archive · ${fmtBytes(chosenCandidate?.bytes ?? 0)}…`, "Planning chapters…"];
@@ -200,7 +203,10 @@ export function FlowCard({
     const plan = planningDone(facts);
     if (choice === "existing") return [`Opened the text already in Bookly · ${fmtBytes(facts.keptBytes)}`, plan];
     if (choice === "free") return [`Fetched ${opts?.free?.label ?? "the free edition"} · ${fmtBytes(facts.downloadedBytes ?? facts.keptBytes)}`, plan];
-    if (choice === "upload") return [`Uploaded your EPUB · ${fmtBytes(facts.keptBytes)}`, "Checked the text · readable, not copy-protected", plan];
+    if (choice === "upload")
+      return fileKind === "PDF"
+        ? [`Uploaded your PDF · ${fmtBytes(facts.downloadedBytes ?? file?.size ?? 0)}`, `Turned it into text · ${fmtBytes(facts.keptBytes)} EPUB, headers and page numbers left out`, plan]
+        : [`Uploaded your EPUB · ${fmtBytes(facts.keptBytes)}`, "Checked the text · readable, not copy-protected", plan];
     const got = facts.downloadedBytes ?? chosenCandidate?.bytes ?? facts.keptBytes;
     if (chosenCandidate?.fromScans) return [`Fetched the copy from Internet Archive · ${fmtBytes(got)}`, `Kept only the text · ${fmtBytes(got)} → ${fmtBytes(facts.keptBytes)}`, plan];
     return [`Fetched the EPUB from Internet Archive · ${fmtBytes(got)}`, plan];
@@ -214,13 +220,24 @@ export function FlowCard({
     let facts: StartFacts;
     try {
       if (choice === "upload") {
-        if (!file) throw new Error("Choose your EPUB first.");
+        if (!file) throw new Error("Choose your EPUB or PDF first.");
         const form = new FormData();
         form.set("epub", file);
         form.set("model", voice);
         if (showPlace) form.set("place", place);
         facts = await uploadWithProgress<StartFacts>(`/api/books/${encodeURIComponent(book.id)}/epub?respond=json`, form, (f) =>
-          setRun((r) => (r ? { ...r, pct: Math.round(f * 70), phases: r.phases.map((p, i) => (i === 0 ? { ...p, label: `Uploading your EPUB · ${file.name} · ${Math.round(f * 100)}%` } : p)) } : r)),
+          setRun((r) => {
+            if (!r) return r;
+            // Once every byte is sent, the server reads the file: the next step is the active one.
+            const sent = f >= 1;
+            return {
+              ...r,
+              pct: Math.round(f * 70),
+              phases: r.phases.map((p, i) =>
+                i === 0 ? { label: sent ? `Uploaded your ${fileKind} · ${fmtBytes(file.size)}` : `Uploading your ${fileKind} · ${file.name} · ${Math.round(f * 100)}%`, state: sent ? "done" : "active" } : i === 1 && sent ? { ...p, state: "active" } : p,
+              ),
+            };
+          }),
         );
       } else {
         const source = choice === "existing" ? { kind: "existing" } : choice === "free" ? { kind: "free" } : { kind: "archive", itemId: choice.slice(3) };
@@ -279,17 +296,19 @@ export function FlowCard({
     if (!opts.existing && !opts.free && !candidates.length && !opts.archiveFailed) {
       notes.push(
         opts.access === "borrowable" || opts.access === "printdisabled"
-          ? { text: `Internet Archive only lends ${book.title} (borrowed books can’t be fetched), no member has uploaded a copy, and there is no free edition. Drop in your own EPUB.`, tone: "sx-cool" }
-          : { text: `Nothing online for ${book.title}: no free edition and no Internet Archive copy. Drop in your own EPUB and Bookly takes it from there.`, tone: "sx-warm" },
+          ? { text: `Internet Archive only lends ${book.title} (borrowed books can’t be fetched), no member has uploaded a copy, and there is no free edition. Drop in your own EPUB or PDF above.`, tone: "sx-cool" }
+          : { text: `Nothing online for ${book.title}: no free edition and no Internet Archive copy. Drop in your own EPUB or PDF above and Bookly takes it from there.`, tone: "sx-warm" },
       );
     }
     if (candidates.length && !likely.length && !opts.existing && !opts.free)
       notes.push(
         tried.size
-          ? { text: "The copy you tried didn’t work. Upload your own EPUB, or look through the other copies below.", tone: "sx-warm" }
-          : { text: "No good match on Internet Archive: the copies found look like other works. Upload your EPUB, or look through them below.", tone: "sx-warm" },
+          ? { text: "The copy you tried didn’t work. Drop in your own EPUB or PDF above, or look through the other copies below.", tone: "sx-warm" }
+          : { text: "No good match on Internet Archive: the copies found look like other works. Drop in your EPUB or PDF above, or look through them below.", tone: "sx-warm" },
       );
   }
+
+  const fileHint = "Or click to choose · EPUB or PDF with selectable text · up to 100 MB · no DRM";
 
   const pickChoice = (key: string) => {
     if (busy) return;
@@ -392,6 +411,37 @@ export function FlowCard({
   const items: React.ReactNode[] = [];
   let i = 0;
   if (opts) {
+    // The owner's own file comes first: compact when there is something online, the main option when not.
+    const nothingOnline = !opts.existing && !opts.free && !likely.length;
+    const upSelected = choice === "upload" && Boolean(file);
+    items.push(
+      <div key="upload" className={`sx-opt sx-up ${upSelected ? "sx-on" : ""}`} style={{ ["--i" as string]: i++ }}>
+        <TextDrop
+          variant={nothingOnline ? "big" : "row"}
+          file={file}
+          selected={upSelected}
+          disabled={busy}
+          label="Upload your own EPUB or PDF"
+          eyebrow={nothingOnline ? undefined : "Your own file"}
+          title={file ? `Your ${fileKind} is ready` : nothingOnline ? "Drop your EPUB or PDF here" : "Have the book? Drop an EPUB or PDF"}
+          hint={file ? "Drop or click to choose another file" : fileHint}
+          onFile={(f) => {
+            setFile(f);
+            setChoice("upload");
+          }}
+          onProblem={(message) => toast(message, { kind: "danger" })}
+        />
+        {upSelected ? (
+          <div className="sx-opt-foot" style={{ paddingLeft: 18 }}>
+            {fileKind === "PDF" ? <span className="sx-opt-meta2">Bookly turns the PDF into text and leaves out headers and page numbers.</span> : null}
+            <button type="button" className="sx-btn sx-btn-gold sx-btn-sm sx-use" onClick={() => chooseText("upload")}>
+              Use this file
+              <SIcon name="right" strokeWidth={2} />
+            </button>
+          </div>
+        ) : null}
+      </div>,
+    );
     for (const note of notes)
       items.push(
         <p key={`n${i}`} className={`sx-onote ${note.tone}`} style={{ ["--i" as string]: i++ }}>
@@ -472,55 +522,6 @@ export function FlowCard({
         </p>,
       );
     for (const c of likely) items.push(candidateCard(c, i++));
-    const upSelected = choice === "upload" && Boolean(file);
-    items.push(
-      <div key="upload" className={`sx-opt sx-up ${upSelected ? "sx-on" : ""}`} style={{ ["--i" as string]: i++ }}>
-        <label className={`sx-dz ${opts.existing || opts.free || likely.length ? "" : "sx-big"}`}>
-          <input
-            type="file"
-            accept=".epub,application/epub+zip"
-            aria-label="Upload your own EPUB"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) {
-                if (!/\.epub$/i.test(f.name)) toast("That isn’t an EPUB file. Choose a file ending in .epub", { kind: "danger" });
-                else if (f.size > 100 * 1024 * 1024) toast("That file is larger than 100 MB.", { kind: "danger" });
-                else {
-                  setFile(f);
-                  setChoice("upload");
-                }
-              }
-              e.target.value = "";
-            }}
-          />
-          <span className="sx-dzicon">
-            <SIcon name="upload" />
-          </span>
-          <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1 }}>
-            <span className="sx-src sx-s-ok">Your own file</span>
-            <span className="sx-opt-title">{file ? "Your EPUB is ready" : "Upload your own EPUB"}</span>
-            {file ? (
-              <span>
-                <span className="sx-fchip">
-                  <span className="sx-nm">{file.name}</span>
-                  <span className="sx-sz">{fmtBytes(file.size)}</span>
-                </span>
-              </span>
-            ) : null}
-            <span className="sx-opt-meta2">{file ? "Click or drop to choose another file" : "Drop an .epub here or click to choose · up to 100 MB · no DRM"}</span>
-          </span>
-        </label>
-        {upSelected ? (
-          <div className="sx-opt-foot" style={{ paddingLeft: 18 }}>
-            <button type="button" className="sx-btn sx-btn-gold sx-btn-sm sx-use" onClick={() => chooseText("upload")}>
-              Use this file
-              <SIcon name="right" strokeWidth={2} />
-            </button>
-          </div>
-        ) : null}
-      </div>,
-    );
     if (unlikely.length) {
       items.push(
         <div key="toggle">
@@ -597,7 +598,7 @@ export function FlowCard({
           <div className="sx-step-h">
             <div className="sx-step-ht">
               <h3 className="sx-step-t">Get the text</h3>
-              {s1done ? <p className="sx-step-sum">{summary()}</p> : <p className="sx-step-hint">Free edition first, then Internet Archive copies, or your own EPUB.</p>}
+              {s1done ? <p className="sx-step-sum">{summary()}</p> : <p className="sx-step-hint">Your own EPUB or PDF, a free edition, or an Internet Archive copy.</p>}
             </div>
             {s1done && !busy ? (
               <button

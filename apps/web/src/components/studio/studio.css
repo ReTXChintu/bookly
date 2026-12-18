@@ -256,6 +256,36 @@
 .sx-fchip{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:#252A42;font:700 13px var(--font-manrope);color:#F4EFE6;max-width:100%;animation:sx-pop .45s cubic-bezier(.2,.8,.2,1) both}
 .sx-fchip .sx-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sx-fchip .sx-sz{color:#8C8AA3}
+/* the text dropzone (an EPUB or a PDF): a compact row atop the narrate flow, big when nothing is online, a panel in the Library drawer */
+.sx-dz-text{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.sx-dz-cta{flex:none;display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:12px;border:1px solid rgba(245,181,68,.45);background:rgba(245,181,68,.06);color:#F5B544;font:700 13px var(--font-manrope);white-space:nowrap;transition:background-color .25s,border-color .25s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+.sx-dz:hover .sx-dz-cta{background:rgba(245,181,68,.15);border-color:#F5B544;transform:translateY(-1px)}
+.sx-dz.sx-dz-row{padding:14px 16px;gap:14px;border-color:rgba(245,181,68,.38);background:linear-gradient(100deg,rgba(245,181,68,.08),rgba(169,155,255,.05) 55%,#0F1120)}
+.sx-dz.sx-dz-row .sx-dzicon{width:46px;height:46px;border-radius:14px}
+.sx-dz.sx-dz-panel{background:linear-gradient(160deg,rgba(245,181,68,.06),#0F1120 60%)}
+.sx-dz-panel .sx-dz-cta{align-self:flex-start;margin-top:6px;min-height:36px}
+.sx-dz.sx-big .sx-dz-cta{align-self:center;margin-top:8px}
+.sx-fchip .sx-sz{white-space:nowrap;flex:none}
+.sx-dz.sx-big{flex-direction:column;justify-content:center;text-align:center;gap:14px;padding:34px 24px;min-height:220px;border-color:rgba(245,181,68,.45);background:radial-gradient(120% 90% at 50% 0%,rgba(245,181,68,.12),#0F1120 70%)}
+.sx-dz.sx-big .sx-dz-text{align-items:center;flex:none}
+.sx-dz.sx-big .sx-opt-title{font:600 22px/1.25 var(--font-fraunces),Georgia,serif;letter-spacing:-.01em}
+.sx-dz.sx-big .sx-dz-cta{min-height:46px;padding:0 22px;background:#F5B544;border-color:#F5B544;color:#1B1203;font-size:14px}
+.sx-dz.sx-drag{border-style:solid;border-color:#F5B544;background:rgba(245,181,68,.13);transform:scale(1.012);box-shadow:0 0 0 6px rgba(245,181,68,.1),0 24px 60px -30px rgba(245,181,68,.6)}
+.sx-dz.sx-drag .sx-dzicon{background:#F5B544;color:#1B1203;animation-duration:.9s}
+.sx-dz.sx-sel{border-style:solid;border-color:#F5B544;background:rgba(245,181,68,.07);box-shadow:0 0 0 4px rgba(245,181,68,.09),0 22px 50px -32px rgba(245,181,68,.55)}
+.sx-dz.sx-dz-ok{border-style:solid;border-color:rgba(95,211,160,.6);background:rgba(95,211,160,.06)}
+.sx-dz.sx-dz-ok .sx-dzicon{background:rgba(95,211,160,.16);color:#5FD3A0;animation:sx-pop .45s cubic-bezier(.2,.8,.2,1) both}
+.sx-dz.sx-dz-busy,.sx-dz.sx-dz-busy input{cursor:progress}
+.sx-dz.sx-dz-busy{border-style:solid;border-color:rgba(245,181,68,.5)}
+.sx-dz.sx-dz-busy .sx-dzicon{animation:none}
+.sx-dz-status{display:flex;flex-direction:column;gap:6px;width:100%;font:700 13px/1.4 var(--font-manrope);color:#F4EFE6}
+.sx-dz-oktext{color:#5FD3A0}
+.sx-dz-status .sx-upbar{display:block;margin-top:0}
+.sx-upbar-flow span{background:linear-gradient(90deg,rgba(245,181,68,.2),#F5B544,rgba(245,181,68,.2));background-size:200% 100%;animation:sx-flowbar 1.2s linear infinite}
+@keyframes sx-flowbar{from{background-position:200% 0}to{background-position:0 0}}
+.sx-kind{flex:none;font:800 10px/1 var(--font-manrope);letter-spacing:.1em;padding:4px 6px;border-radius:6px;background:rgba(95,211,160,.16);color:#5FD3A0}
+.sx-kind.sx-kind-pdf{background:rgba(169,155,255,.18);color:#C9BFFF}
+@media (max-width:560px){.sx-dz-row .sx-dz-cta{display:none}}
 
 /* voices */
 .sx-vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
