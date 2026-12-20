@@ -149,6 +149,17 @@ The phone app asks `GET /api/app-version` when it opens and shows an update
 banner when the server has a newer version. `.github/workflows/ci.yml` lints
 and builds on every push to `main`.
 
+### As a container
+
+`.github/workflows/image.yml` builds `ghcr.io/retxchintu/bookly:vX.Y.Z` for every
+version tag, starts it once to check that it serves, and keeps it. The pass-port
+admin panel puts a version live: one part, `web`, on port 50006 over https, page
+to check `/login`, 768 MB, with `/opt/var/bookly-data` as `/data` and
+`/etc/letsencrypt` read-only. Its env file needs `PORT`, `SSL_CERT_PATH` and
+`SSL_KEY_PATH`. A new APK is still copied to `/opt/var/bookly-data/releases/`.
+
+### Under PM2 (the way before the container)
+
 On the server: a checkout at `/opt/var/bookly`, settings in its `.env` (see
 `.env.example`), data in `/opt/var/bookly-data`, one PM2 process `bookly`
 (`ecosystem.config.cjs`). `apps/web/server.mjs` serves HTTPS itself with the

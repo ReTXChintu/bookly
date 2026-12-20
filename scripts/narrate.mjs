@@ -14,7 +14,7 @@
 //
 // Settings: scripts/narrate.local.json (not in git), or the same names as environment variables:
 //   { "server": "root@<server address>", "narrator": "mac-mini" }
-// plus, if they differ from the defaults: appDir, dataDir.
+// plus, if they differ from the defaults: appDir, dataDir, container.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -36,6 +36,7 @@ const SERVER = setting("server");
 const NARRATOR = setting("narrator", "mac-mini");
 const APP_DIR = setting("appDir", "/opt/var/bookly/apps/web");
 const DATA_DIR = setting("dataDir", "/opt/var/bookly-data");
+const CONTAINER = setting("container", "pp-bookly-web"); // as the pass-port admin panel names it
 const REMOTE_ROOT = "bookly-tts"; // on the narration computer, in the home folder (see README)
 const WATCH = process.argv.includes("--watch");
 const POLL_MS = 20_000;
@@ -82,9 +83,13 @@ async function serverDb(body, input = {}) {
     db.close();
     process.stdout.write(JSON.stringify(result ?? null));
   `;
+  // Inside the app's container when it runs in one (its image sets BOOKLY_DATA_DIR and has the
+  // driver); from the checkout when it runs under PM2.
   const command =
+    `if [ "$(docker --context suite inspect ${CONTAINER} --format '{{.State.Running}}' 2>/dev/null)" = true ]; then ` +
+    `docker --context suite exec -i ${CONTAINER} node -; else ` +
     `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh" >/dev/null 2>&1; nvm use 24 >/dev/null 2>&1; ` +
-    `cd ${APP_DIR} && BOOKLY_DATA_DIR=${DATA_DIR} node -`;
+    `cd ${APP_DIR} && BOOKLY_DATA_DIR=${DATA_DIR} node -; fi`;
   const out = await ssh(SERVER, command, script);
   return JSON.parse(out || "null");
 }
